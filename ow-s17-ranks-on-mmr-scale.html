@@ -1,0 +1,30 @@
+
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Ranks on the MMR scale (Standard Normal)</title>
+<link rel='stylesheet' href='main-style.css'>
+</head><body>
+<!-- programmatically generated from ow-s17-ranks-on-mmr-scale.md -->
+<a href='index.html'>← index</a>
+<main><p><a href="resources/ow-s17-ranks-on-mmr-scale/ranks-on-mmr.png" class="imglink" target="_blank"><img src="resources/ow-s17-ranks-on-mmr-scale/ranks-on-mmr.png" width="950" alt="ranks-on-mmr"></a></p>
+<h1>Ranks on the MMR scale (Standard Normal)</h1>
+<h1 class="page-date">20 Jul 2025 (edited 13 Nov 2026)</h1>
+<p>This is an approximation of rank thresholds laid against Standard Normal scale. Created by running the PPF function over the percentages inside the recent blogpost. The strip sizes you can imagine as travel distances to reach any particular rank (that is, given constant winrate, perfect matchmaking and no modifiers). The area under curve for each tier is what emerges into the barchart in the blogpost, and you can estimate population within the subdivisions by constraining to their bounds as well. Here's an <a href="resources/ow-s17-ranks-on-mmr-scale/many-seasons.png" target="_blank">extended version</a> with older data.</p>
+<p>Couple assumptions this graph comes with:</p>
+<ul>
+<li>Perfect normality. I'm no dev so I've no clue how close their curve matches the perfect one. It should be close if things are working as expected however (edit: don't be so sure about that). The only time I know of them sharing such was December 20, 2022 <a href="https://news.blizzard.com/en-us/article/23896785/overwatch-2-developer-blog-matchmaker-and-competitive-deep-dive-part-1" target="_blank">blogpost</a>, it has QP curve for that time (<button style="anchor-name: --info0" class="info hasimg" popovertarget="info0">here it is</button> with perfect one overlaid for comparison). A little skewed but then again it was QP and soon after OW2 launch.</li>
+<li>Uniform subdivisions split. I very much doubt they micromanage subdivision thresholds or have a non-linear mapping, such would create unnecessary work for them and inconsistency in rank gains for the player within same tier. For Bronze I believe they used to do that and maybe still do tho. This assumption is irrelevant to outer tier boundaries.</li>
+<li>Less precision at the edges. We only know that Champ is "&lt;0.01" and "1 pixel" in older data, this is a little too rough for PPF to give adequate output. I just set it to "0.01" exactly. And since we don't know the "visible" bottom of Bronze and top of Champ I just picked values that represent their subdivision widths halfway adequately.</li>
+</ul>
+<p>Notes:</p>
+<ul>
+<li>This graph might have you believe that current average is at Platinum 5. It likely is but not necessarily. Depending on the real distribution could still be in Gold or right on the edge.</li>
+<li>The main progression from the past I notice is the push to uniformity in widths. It makes sense in the context of S9 ranked rework and the "percentage bars" that came with it. You generally want rank gains to be consistent across tiers as much as possible to reduce confusion and subjectivity "hey why do I earn much more/less now that I'm in rank X ???".</li>
+<li>As for positions I would prefer either Gold+Plat perfectly separated by mean and sized same or the Gold to remain the "Gold Standard" mean which is been the case since forever.</li>
+</ul>
+<p><a href="https://colab.research.google.com/drive/1zke3X14a-HZsQz7U0OAO3VducdN2kuin?usp=sharing" target="_blank">code</a> (<a href="resources/ow-s17-ranks-on-mmr-scale/OW2_MMR_Scale.ipynb" target="_blank">raw ipynb</a> if colab is down)</p>
+<div id="info0" popover="hint" role="tooltip" style="position-anchor: --info0"><p><a href="resources/ow-s17-ranks-on-mmr-scale/qp-and-std.png" class="imglink" target="_blank"><img src="resources/ow-s17-ranks-on-mmr-scale/qp-and-std.png" alt="qp-and-std"></a></p></div></main>
+</body></html>

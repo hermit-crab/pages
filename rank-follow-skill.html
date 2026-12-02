@@ -1,0 +1,776 @@
+
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>How Rank follows Skill in an Overwatch-like ranking system</title>
+<link rel='stylesheet' href='main-style.css'>
+</head><body>
+<!-- programmatically generated from rank-follow-skill.md -->
+<a href='index.html'>← index</a>
+<main><video style="max-width:100%" src="resources/rank-follow-skill/ow-rank-sim.mp4" poster="resources/rank-follow-skill/ow-rank-sim.png" controls></video>
+
+<script>
+const video = document.querySelector('video');
+video.removeAttribute('controls');
+video.addEventListener('mouseenter', () => video.setAttribute('controls', ''));
+video.addEventListener('mouseleave', () => video.removeAttribute('controls'));
+</script>
+
+<h1>How Rank follows Skill in an Overwatch-like ranking system</h1>
+<h1 class="page-date">02 Dec 2026</h1>
+<p>I had an idea to explore and visualize dynamics between a persons true underlying skill and their competitive <button style="anchor-name: --info0" class="info " popovertarget="info0">Rank (MMR)</button> in a game like Overwatch. In Elo-based systems (which Overwatch ranking <em>seems</em> to be) Rank is a noisy estimate of skill. Behaviour of this estimate typically <em>resembles</em> a "random walk", a number that somewhat follows truth, sometime wonders left sometime wonders right but not too far. It would be interesting to tune a system like that to be as close as possible (within reason) to Overwatch and do some simulations to understand and graph some properties of this pseudo-random walk.</p>
+<p>The <a href="resources/rank-follow-skill/ow-rank-sim.mp4" target="_blank">video in the title</a> is the result of this simulation. It really boils down to just the final frame of it. That's where you see the mean line, 99%, 95%, 68% bands and the error (<button style="anchor-name: --info1" class="info hasimg" popovertarget="info1">expanded view</button>). Rough description of the algorithm is as follows:</p>
+<details id="step-1-distributing-the-population"><summary>Step 1: Distributing the population<a href="#step-1-distributing-the-population"></a></summary><ul>
+<li>Initialize ranking system with parameters tuned to resemble Overwatch competitive.</li>
+<li>Initialize 30k players.<ul>
+<li>For each player <button style="anchor-name: --info2" class="info " popovertarget="info2">pick (draw)</button> their true skill from Standard Normal distribution. This is our underlying truth for this player.</li>
+<li>For each player assign their <button style="anchor-name: --info3" class="info " popovertarget="info3">MMR at 0 with uncertainty 1</button>.</li>
+<li>For each player initialize their <button style="anchor-name: --info4" class="info " popovertarget="info4">activity model</button>.</li>
+</ul>
+</li>
+<li>Begin activity season.</li>
+<li>Create a fair match. Pick N players of similar MMR, distribute them between 2 teams so that the difference between team MMR sums is minimal.<ul>
+<li>Available player pool at any given moment is governed by players activity models.</li>
+<li>Truth is not seen here.</li>
+<li>Initial matches are horrid of course because system knows nothing yet.</li>
+</ul>
+</li>
+<li>Play a match.<ul>
+<li>Truth is seen here. Rank and individual rank uncertainties are not.</li>
+<li><button style="anchor-name: --info5" class="info " popovertarget="info5">Performance</button> noise comes into play.</li>
+<li>Calculate true probability. Given our expectations of possible performance variances we derive probability for Team A winning.</li>
+<li>Draw a random <em>Uniform</em> number between 0 and 100. Is it smaller than Team A win probability? Team A won (lost otherwise). A biased coin flip.</li>
+<li>Alternatively <button style="anchor-name: --info6" class="info " popovertarget="info6">draw actual performances</button> and compare them.</li>
+</ul>
+</li>
+<li>Rank the match and update players.<ul>
+<li>Ranking system sees who won and who lost. It then <button style="anchor-name: --info7" class="info " popovertarget="info7">nudges MMR of each player</button> towards values that are more likely given this evidence. It also shrinks each player individual uncertainties, or rather it becomes more certain about their standing in light of new evidence (up to a limit tuned by us).</li>
+</ul>
+</li>
+<li>Make another match and keep making and playing until all players played their required matches for this season.</li>
+<li>Stop or run another activity season until players are adequately distributed and ranking system predictive power plateaus.</li>
+</ul>
+<p>What it <button style="anchor-name: --info8" class="info hasimg" popovertarget="info8">looks like</button>.</p></details>
+<details id="step-2-ranking-an-improving-player-through-population"><summary>Step 2: Ranking an improving player through population<a href="#step-2-ranking-an-improving-player-through-population"></a></summary><ul>
+<li>Load in the distributed population.</li>
+<li>Initialize new individual player with some low true skill and equivalent low MMR.<ul>
+<li>For uncertainty assign some <button style="anchor-name: --info9" class="info " popovertarget="info9">"calibrated" value</button>.</li>
+<li>Decide how many matches our subject will play per season and for how many seasons.</li>
+<li>Decide what true skill our subject will reach by simulation end, and what path (curve) he follows to reach it.</li>
+<li>This is our <button style="anchor-name: --info10" class="info " popovertarget="info10">established</button> subject player of low rank who began his improvement.</li>
+</ul>
+</li>
+<li>Do the matchmaking and match simulations same as in the distributing step.<ul>
+<li>When we create a match that does not contain our subject - only pretend it was played but don't bother simulating and ranking it (<button style="anchor-name: --info11" class="info " popovertarget="info11">why not?</button>).</li>
+<li>After every Nth match that contains our subject - move subjects true skill a notch according to our selected improvement curve.</li>
+</ul>
+</li>
+<li>Run for the amount of seasons we assigned to our subject.</li>
+<li>Run for a single extra season with no further skill improvement just for reference.</li>
+</ul></details><p>Couple terms used in this page: <button style="anchor-name: --info12" class="info " popovertarget="info12">SBMM</button>, <button style="anchor-name: --info13" class="info " popovertarget="info13">Elo / Elo-based</button>, <button style="anchor-name: --info14" class="info " popovertarget="info14">Tier / Division</button>, <button style="anchor-name: --info15" class="info " popovertarget="info15">OW1 / OW2</button>, <button style="anchor-name: --info16" class="info " popovertarget="info16">Normal (Gaussian)</button><br>
+Disclaimer to those in the know: <button style="anchor-name: --info17" class="info hasimg" popovertarget="info17">Normal vs Logistic</button></p>
+<h1>Estimates and Choices</h1>
+<p>Most details of the sim design require a not so obvious number picked or choice to be made. Below I'll list a few of those choices and what estimates I made to inform them. Whenever I had doubts I'd rerun the sim with a different approach to see how that changes things. Check <a href="#sim-variants">sim variants</a> section for those.</p>
+<details id="choice-ranking-system-selection"><summary>Choice: Ranking system selection<a href="#choice-ranking-system-selection"></a></summary><p>So for public ranking systems, what is available? First, what kinda game is this for? A 2 team game, symmetric team sizes, binary outcome, <button style="anchor-name: --info18" class="info " popovertarget="info18">in-match events</button> are ignored by the ranking (reportedly and seemingly). Very straightforward setup for which a modified Elo or Glicko are <button style="anchor-name: --info19" class="info " popovertarget="info19">often used</button> as well as more advanced TrueSkill and <button style="anchor-name: --info20" class="info " popovertarget="info20">Weng&amp;Lin</button>.</p>
+<ul>
+<li>Elo and Glicko are 1v1, extending them would add many other assumptions to make and contend with.</li>
+<li>Glicko is also said to work best with "rating periods" opposed to rating every single match right away and I'm not patient enough to deal with what implications that could have.</li>
+<li>TrueSkill supports NvN teams by default, quite well known, not too complicated parametrization.</li>
+<li>Weng&amp;Lin is positioned as an alternative to TrueSkill with minimal loss to accuracy but massively better computational performance. Compute or patents isn't much a consideration for us so eh...</li>
+<li>None of these have anything for "Winning Trend" modifier that Overwatch has, for that I'll need a custom mod. See <a href="#wr-mod">this section</a>.</li>
+</ul>
+<p>Going with TrueSkill mainly for its higher renown, can always rerun things with Weng&amp;Lin since its parametrization is <button style="anchor-name: --info21" class="info " popovertarget="info21">extremely similar</button>. So what parameters does TrueSkill have?</p>
+<ul>
+<li><em>mu0/sigma0</em> - our initial guess MMR and MMR uncertainty for any brand new player, we set it to 0 and 1 for convenience. <em>mu0</em> is irrelevant for symmetric team sizes (<button style="anchor-name: --info22" class="info " popovertarget="info22">and overall irrelevant for our sim</button>). <em>sigma0</em> only relevant in terms of ratio to other parameters which we will scale accordingly.</li>
+<li><em>beta</em> (β) - global single match <a href="#perf-vs-skill">performance</a> deviation of a player. The core of classic Elo. What chance does Gold player has against Platinum. Or against GM. Bigger β = bigger chance. Bigger β = games with more noise (Poker). Smaller β = more skill driven games (Chess).</li>
+<li><em>tau</em> - adds some noise back to players MMR uncertainty after each match. This is what prevents uncertainty from zeroing out, fixing you in place. Bigger <em>tau</em> - more dynamic system, more you move after even 1000th match. We need to estimate typical gains observed in Overwatch then tune this value to accommodate.</li>
+<li><em>draw probability</em> - important parameter when draws are important. In Overwatch? Don't think so.</li>
+</ul>
+<p>Note on scale: TrueSkill by default operates on 0-50 MMR scale (you may know this from Halo) with initial guess being Normal(mu=25, std=~8.33). For convenience I will operate on Standard Normal scale Normal(mu=0, std=1). This is a free conversion as long as everything else is scaled accordingly.</p></details>
+<details id="sim-model"><summary>Choice: Core simulation model<a href="#sim-model"></a></summary><p>All these ranking systems have an implied model, which is usually one of these two:</p>
+<ul>
+<li><em>Thurstonian model</em> where <a href="#perf-vs-skill">Performance</a> of an individual player is imagined to be a Normal Distribution centered at Skill. Singular match performance is a value sampled from that. Winner is the one with the bigger number. For later systems - team is a sum of players (basically a one fat player).</li>
+<li><em>Zermelo / Bradley-Terry model</em> which models the probability more directly as <code>Prob(A beats B) = A / (A + B)</code>. It is typically stated in this "probability upfront" form so the generative narrative feels somewhat "contrived" (to me at least, <a href="#zermelo-bt">big section why</a>). Same handling of teams.</li>
+</ul>
+<p>I'll be using Normals. Minor effective difference either way I'm quite sure. When it comes to probabilities calculation we'll be mapping differences to one of <button style="anchor-name: --info23" class="info hasimg" popovertarget="info23">those two curves</button> which are near identical in the ranges we make the matches in. For more "realism" we could vary the std.dev. of individual Performance distributions but over several matches and even within a single match of 10-12 players it'll just "averagize" into near same amount of noise so I don't think is worth doing.</p>
+<p>For the sim step 2 tho, would be interesting to try setting subjects Performance to always equal Skill. A hyper-consistent player so to speak. You could argue a dedicated player might more often be at their A-game. How noticeable will the effect be given there is still noise of every other player? See <a href="#sim-variants">variants</a> section for this.</p></details>
+<details id="learning-curve"><summary>Choice: Learning curve<a href="#learning-curve"></a></summary><p><a href="resources/rank-follow-skill/main-curve.svg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/main-curve.svg" width="240" alt="main-curve"></a></p>
+<p>Learning curve that our subjects will follow. Initially I was going to just use plain linear growth. No personal biases, unassuming. Clearly understood to be a "sim". Showcases the band and proximity. Will get the job done. Considered a <button style="anchor-name: --info24" class="info hasimg" popovertarget="info24">sigmoid</button> but eh, it's still mostly linear yet I lose on conveying simplicity. At a later point, drew something more dynamic (image above) in Inkscape (vector graphics editor) and interpolated over that as an experiment. Realized that it is actually <em>fun</em> to look at and shows more interesting relationship. There's some story to it, how does the estimate repond to different movements. Not entirely unrealistic either if you ask me.</p>
+<p>And what is the "truest" curve then? Doubt there's a good or useful answer. Going to depend on persons learning style, what characters they learning, which skills prioritizing, attitude and whatever else. The slow down at the very end is maybe the only significant commonality.</p></details>
+<details id="population-size"><summary>Choice: Population size and shape<a href="#population-size"></a></summary><p><strong>Size</strong></p>
+<p>Now how is this in the choices section and not in estimates? Eh, after increasing the size enough so that the subject no longer plays with the same "people" every other match it stops making a lick a difference. Here are sim variants of <button style="anchor-name: --info25" class="info hasimg" popovertarget="info25">1k</button> and <button style="anchor-name: --info26" class="info hasimg" popovertarget="info26">15k</button>. Going with 30k as a nice large enough number, more important part would be getting population attributes right (activity section below).</p>
+<p>In the real world the total population would be much higher, however it is split between N regions, then there are regional servers within each main region. So the effective pool for any specific player is smaller than his main region population. There might be some interesting <button style="anchor-name: --info27" class="info " popovertarget="info27">global population interactions</button> but their effect on an individual will <em>unlikely</em> be detectable. Implementing this is out of scope.</p>
+<p><strong>Shape</strong></p>
+<p>For the shape I'm going with a Normal. Just as the default least assuming choice. It <button style="anchor-name: --info28" class="info hasimg" popovertarget="info28">holds fine for QP</button>, Competitive may or may not have some similar / mirrored skew but ultimately this will not be a noticeable factor as we are not going into the distribution fringes.</p></details>
+<details id="activity"><summary>Estimate: Players activity and population attributes<a href="#activity"></a></summary><p>Two things I needed to have realistic activity patterns for. First, what is a sufficiently realistic timespan to improve from low skill to high skill in Overwatch and in that span what is an expected number of matches? That's how much our subjects must play. Second, more important, we don't know the expected error between Skill and MMR in Overwatch population, we also don't know MMR uncertainty distribution of that that population. These two population attributes are partly governed by how much players play, and with an adequate activity model we can at least have a more natural emergence.</p>
+<p><strong>Collect some data</strong></p>
+<p>For this part I have to put my own tender flesh through the brutal process of playing Overwatch Competitive. Process: play a match, snoop through any public profiles after it ends, screenshot the amount of ranked matches a person played each season (<button style="anchor-name: --info29" class="info hasimg" popovertarget="info29">like so</button>), repeat. Once I have enough or am tired, run an image-to-text software to get the numbers. In the end I have <button style="anchor-name: --info30" class="info hasimg" popovertarget="info30">this</button>, a line per player, matches per season. Sort by mean get <button style="anchor-name: --info31" class="info hasimg" popovertarget="info31">this</button>, I also <button style="anchor-name: --info32" class="info " popovertarget="info32">collapse long strings of inactivity</button> and get <button style="anchor-name: --info33" class="info hasimg" popovertarget="info33">this</button>.</p>
+<p><strong id="activity-model">Activity model</strong></p>
+<p>Now I come up with a generative process that produces similar looking data as last image (just no leading emptyness).<br>
+Result looks <button style="anchor-name: --info34" class="info hasimg" popovertarget="info34">like this</button> and works as follows:</p>
+<ul>
+<li>For each player.</li>
+<li>Draw a value from a <button style="anchor-name: --info35" class="info hasimg" popovertarget="info35">NegBin</button> (fit to individual means). That's mean for this player.</li>
+<li>Predict spread given mean (<button style="anchor-name: --info36" class="info hasimg" popovertarget="info36">linear fit of individual std.dev. to their means</button>). That's spread for this player.</li>
+<li>Set individual player NegBin <button style="anchor-name: --info37" class="info " popovertarget="info37">with those parameters</button>. Drawing from this distribution gives us the number of matches the player shall play within a season.</li>
+<li>In addition we model player inactivity state as 2 probabilities, one for entering and one for exiting inactivity (fit to data). Technical term is hidden Markov chain.</li>
+<li>Before every season we transition player either into or out of inactivity. If player is inactive, generate 0, if active draw from individual NegBin.</li>
+</ul>
+<p><strong>Biases</strong></p>
+<p>What biases are in this data and therefore my model?</p>
+<ul>
+<li>I'm more likely to encounter more active players than less active ones.</li>
+<li>Ranks in my data are roughly between P5 and D1. Not far from "average player" which is good (for the data...) but only representative of that. There is likely <em>some</em> positive correlation between Rank and Competitive playtime which I am not capturing.</li>
+<li>Public profiles. Hard to reason as to what biases this introduce, maybe just reinforcement of the two above. Person turned their profile visibility on means maybe they are higher ranked (proud), or play more.</li>
+</ul>
+<p>Will I account for these biases in the model? No.</p></details>
+<details id="estimate-draws-ties"><summary>Estimate: Draws (ties)<a href="#estimate-draws-ties"></a></summary><p>Ties in Overwatch are very rare and the ranking system seemingly discards them completely (nobody moves). We do still have the parameter to specify tho. I look at the <a href="#dataset-ow1">Overwatch 1 2020</a> matches:</p>
+<ul>
+<li>Competitive: 1,147 out of 42,692 matches = 2.68% rate.</li>
+<li>QP: 19 out of 19,175 matches = <button style="anchor-name: --info38" class="info " popovertarget="info38">0.099% rate</button>.</li>
+</ul>
+<p>2.68% it is then, good enough for me. We will not simulate ties just to discard them either way. That said, does this number still affect calculations even outside of ties? It does but to a very minor degree within these rates.</p>
+<p><em>Aside: why are ties a consideration at all?</em></p>
+<p>So in a game like Chess where ties can have a very high rate - ignoring them is leaving a lot of information on the table. And even in Overwatch. Bronze forced a tie with a GM? That tells you much. But in a tight SBMM, average "Gold 5 50%" team tying "Gold 5 60%" team at some 2% rate? Points loss will <em>feel</em> insulting and gain will <em>feel</em> arbitrary (although still welcome, I'm sure xD). Most likely worth the information sacrifice.</p></details>
+<details id="tier-thresholds"><summary>Estimate: Tier MMR edges (or tier sizes)<a href="#tier-thresholds"></a></summary><p>This evaluates state prior to the addition of Emerald which I decided not to include for the lack of information. See <a href="#current-tiers">this section</a>.</p>
+<hr>
+<p>I will need to know <button style="anchor-name: --info39" class="info hasimg" popovertarget="info39">tier sizes</button> and where they are roughly located in the population distribution (assumed Normal) for two reasons. First, to avoid misrepresenting them too much visually. And second, to have a more truthful translation of UI percentages to MMR movements which I estimate in the next section.</p>
+<p><strong>Into it</strong></p>
+<p>In the blog post <a href="https://overwatch.blizzard.com/en-us/news/24224365/" target="_blank">Weekly Recall: Meet Your Matchmaker</a> dating July 18, 2025 (OW2 Season 17) we have this quote:</p>
+<blockquote>
+<p>While you see your MMR as a labeled skill tier, such as Diamond 3, we view it internally as a data point on a bell curve where the center is 0.0. As you go up or down from that point, the number of players on either side drops dramatically. Let’s say someone is internally rated a 2, which is considered a high-skill player around Masters 5.</p>
+</blockquote>
+<p>Master 5 is bottom of Master. So Master spans from MMR 2 and up. Then where is 0 (center)? In Oct 14, 2024 (OW2 Season 12) it was <button style="anchor-name: --info40" class="info hasimg" popovertarget="info40">said to be in Gold 2</button>. Between Gold and Master we have Platinum and Diamond. Do some <button style="anchor-name: --info41" class="info " popovertarget="info41">arithmetic</button> and we get 1 tier spanning somewhere between 0.77 and 0.91 MMR. Raw MMR number doesn't exactly say much about population spread tho. And there is also a half year disconnect between those 2 quotes.</p>
+<p>Fortunately both quotes were accompanied by full at the time distribution barcharts (<button style="anchor-name: --info42" class="info hasimg" popovertarget="info42">OW2 S12</button> and <button style="anchor-name: --info43" class="info hasimg" popovertarget="info43">OW2 S17</button>). And that's what we need to look at. Let's assume a Normally distributed population and lay those percentages out over it via <button style="anchor-name: --info44" class="info " popovertarget="info44">Standard Normal PPF</button> function (<a href="ow-s17-ranks-on-mmr-scale.html" target="_blank">from older original post</a>):</p>
+<p><a href="resources/ow-s17-ranks-on-mmr-scale/ranks-on-mmr.png" class="imglink" target="_blank"><img src="resources/ow-s17-ranks-on-mmr-scale/ranks-on-mmr.png" width="800" alt="ranks-on-mmr"></a></p>
+<p>In OW2 S12, as per stated, zero lands dead on G2 around center and 2σ at M5 bottom. In OW2 S17 - zero seems to be around P5 and 2σ at M5 top. <em>Kinda sorta</em> reinforces our Normality assumption. At least up to 2 MMR. Both seasons seem to have their non-edge tiers in under 1 standard deviation width, with OW2 S17 becoming far more uniform (possibly a deliberate effort). Mean size of a non-edge rank in OW2 S12 is 0.9σ and for OW2 S17 it's 0.95σ.</p>
+<p>In case you're confused why MMR numbers and population std.dev. <button style="anchor-name: --info45" class="info " popovertarget="info45">look so similar</button>. There is a good chance that their target is (was) meant to be a neat 1 MMR = 1 Std.Dev. = 1 Tier but that's not too relevant for us (typed out a lot on that but decided to omit eventually). I'll go with 0.95σ for non-edge tiers and for convenience slightly shift the edges so that Gold is perfectly below and Platinum perfectly above average.</p></details>
+<details id="estimate-magnitude-of-gains-losses"><summary>Estimate: Magnitude of gains / losses<a href="#estimate-magnitude-of-gains-losses"></a></summary><p>How much a single match moves you on average, as well as the distribution of those movements. Dataset I'll be looking at is just my personal movements. Every time I play a ranked match I take a screenshot of the gain/loss progress screen at the end. So since late last year I have around 500 of those screenshots I can <button style="anchor-name: --info46" class="info " popovertarget="info46">turn to data</button>. I deem this <button style="anchor-name: --info47" class="info " popovertarget="info47">good enough</button> for the purposes.</p>
+<p><a href="resources/rank-follow-skill/my-gains.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/my-gains.png" alt="my-gains"></a></p>
+<p>Vertical axis - percentage lost or gained. Horizontal - matches chronologically.  Faded - <button style="anchor-name: --info48" class="info " popovertarget="info48">"calibration"</button> modifier present. Shape of the marker denotes what role/queue it's from (<button style="anchor-name: --info49" class="info hasimg" popovertarget="info49">here it is broken down</button>). Placement matches ignored.</p>
+<p>Most noticeable thing is the mean shift upwards early on. This is a change from <button style="anchor-name: --info50" class="info hasimg" popovertarget="info50">2025 to 2026</button>. Could be due to tier size changes, could be due to changes to model learning rate, or a combination. Who knows.</p>
+<ul>
+<li>Here is a version colored for <em>expectation</em> modifiers ("expected", "consolation", etc.): <button style="anchor-name: --info51" class="info hasimg" popovertarget="info51">image</button>.</li>
+<li>And another for <em>wintrend</em> modifiers: <button style="anchor-name: --info52" class="info hasimg" popovertarget="info52">image</button>.</li>
+<li>NOTE: Some small fraction of matches in my dataset have no modifiers information (cases where I'd forget to take screenshot post match and instead screenshot from ranked info menu).</li>
+</ul>
+<p><strong>Mean</strong></p>
+<p>What do I go for tho? Our mean in 2025 is 22 and 26 in 2026 (matches with wintrends and "calibration" mods ignored). In the past I was under impression that the mean is around 20, and I saw that number being thrown around on the forums. There was definitely some increase as seen in the data, but I only really see data of just 2 tiers I hower in. I'm also an infrequent player. Going to go with a target of 23, it's in my historic range but biased low. If my estimate is off, then I'd rather it's on the lower end and I'm not misrepresenting MMR swings as being too wide.</p>
+<p>Now what does number 23 represent as my target. Simply "in a perfect 50:50 match between teams of all <button style="anchor-name: --info53" class="info " popovertarget="info53">established players</button>, how much will one player gain or lose". This is something developer can know in advance just as I can. In Elo this would be picking K-factor. How dynamic you want your ranking system to be as a developer. And K-factor is very simple - in a perfect 50:50 match person gains half of K. Note that it is not part of the <button style="anchor-name: --info54" class="info " popovertarget="info54">"core simulation"</button> but rather an attribute of the ranking system which observes and learns from the matches.</p>
+<p>In TrueSkill this is a bit more involved than just half K-factor. Model <em>tau</em> is main influence here. I will need to find what a calibrated player looks like under different <em>tau</em> and selected β, then see the expected movement of a perfectly fair match is.</p>
+<p><strong>Spread</strong></p>
+<p>How much do the movements swing, that general "band" you see in the graph above. I can't do anything about it directly, else it wouldn't be a simulation exactly. Main influence here is matchmaking, for which see the <a href="#mm-impl">implementation</a>. What I'll do is take a look at the simulation results after the fact, and overlay it on my data for a review.</p>
+<p><button style="anchor-name: --info55" class="info hasimg" popovertarget="info55">Here it is</button>, but well... obviously we picked biased down average movements. So let's shift it to better compare the spread:</p>
+<p><a href="resources/rank-follow-skill/gains-overlayed-adjust.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/gains-overlayed-adjust.png" alt="gains-overlayed-adjust"></a></p>
+<p>Looks similar enough to me. That is, if we imagined that orange dots were just a subsample of the blues. Note that blue dots have been <button style="anchor-name: --info56" class="info " popovertarget="info56">discretized</button>. And the <button style="anchor-name: --info57" class="info hasimg" popovertarget="info57">histogram</button> (2025 data ignored). The higher end of the band is mainly introduced by wintrend-mod bolt-on. Without it the sim distribution is mostly symmetric.</p>
+<p>Gains in the sim are slightly peakier than reality and seemingly one notch shifted to the right (possibly rounding artifact). Could be due to matchmaking discrepancies, could be population attributes discrepancies. Will not be investigating further however as this is already quite adequate.</p>
+<p>For reference the probabilities encountered by the subjects are 80% within 46:54. In OW2 S17 <a href="https://overwatch.blizzard.com/en-us/news/24224365/" target="_blank">it was stated</a> "most matches (80%) of Competitive Role Queue have a win rate probability within the 45-55% range". So we are coincidentally close to that number (I didn't tweak matchmaking much after implementation, just counted on the activity model to introduce adequate delta variety).</p></details>
+<details id="wr-mod"><summary>Estimate: "Winning Trend" modifier<a href="#wr-mod"></a></summary><p>No longer called "Winning Trend", <em>maybe</em> renamed to "Calibration Up/Down".</p>
+<hr>
+<p>This one closely follows gains / losses estimate as I'm using the same personal dataset but from a different angle. Now first of let's define what this thing even is. None of the related rating systems do anything like that. Glicko may <em>appear</em> to have something similar indirectly by modelling player volatility or "consistency". I <strong>highly doubt</strong> it is that however, which I <a href="#is-wr-vol">elaborate on here</a>.</p>
+<p>Only official quote I know of in relation to "Winning Trend" mechanics is from <a href="https://news.blizzard.com/en-us/article/23896785/overwatch-2-developer-blog-matchmaker-and-competitive-deep-dive-part-1" target="_blank">this blogpost</a> dated December 20, 2022 (S2):</p>
+<blockquote>
+<p>However, this still meant that it took several games for players to get to where they belonged. To improve this, we added a streak modifier system that tracks a moving average of a player’s win rate. When a player wins more than 50% of their matches, we start to increase their MMR faster. This levels out once we see the player’s MMR value has them joining fair matches, which corresponds to a 50% win-rate.</p>
+</blockquote>
+<p>I am taking it as a direct broad explanation of the mechanic rather than some type of analogy in an attempt to explain something different. Mild bit of technical language in the quote helps with the confidence here.</p>
+<p>Worth to mention one important characteristic. The modifier only applies when match outcome and trend directions align. If you lose during a high winrate, the loss magnitude is seemingly unaffected (as if the trend modifier did not exist). This is readily verifiable in the game.</p>
+<p><strong>But how am I meant to even estimate that...</strong></p>
+<p>My initial simplest idea is, take a string of consecutive matches, sweep through them with a window of size N (e.g. 20 matches) and winrate threshold T (e.g. 15% above or below 50% W/R) see how well it matches. Check through all realistic combinations of N and T. See what predicts presence of a modifier best. The results were subpar, which means it's time to overfit.</p>
+<p>There is a good chance it's not an utterly simple static window. A rolling average window calculation is often accompanied by a smoothing function, which gives more weight to recent observations. So we introduce a simple linear "slope" parameter.</p>
+<p>There is also an adequate chance their window takes win probability into account. That would give it a bit more "statistical significance" if you'll allow me say (on their side that is). Inside the rolling window - unexpected outcomes get higher weight, expected get lower. This I decided <button style="anchor-name: --info58" class="info " popovertarget="info58">not to do anything with ultimately</button> but worth mentioning.</p>
+<p>After a gridsearch I end up with some adequate N, T and slope. I wrote some visualization to better make sense of the fit and mess with, a string of matches is shown as "<code>--++-++OOO-+---XXX</code>", where <code>-/+</code> for win or loss, <code>O/X</code> for win with mod and loss with mod. And the final fit is kinda like this (<a href="resources/rank-follow-skill/wintrend-fit.mp4" target="_blank">short clip</a>, sliders to final fit, no I did not gridsearch by hand):</p>
+<p><a href="resources/rank-follow-skill/wintrend-fit.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/wintrend-fit.jpg" width="750" alt="wintrend-fit"></a></p>
+<p><strong>Magnitude of the boost</strong></p>
+<p>Now when the modifier kicks in, <em>how much</em> shall it boost the MMR movement? What I have is the following:</p>
+<ul>
+<li>26 matches in the data that have wintrend mod, of them:</li>
+<li>Minimum MMR move = 26.</li>
+<li>Maximum MMR move = 46 (or 39, if we filter out matches that have "calibration").</li>
+</ul>
+<p>Values I pick for my modified ranker are:</p>
+<ul>
+<li>Minimum boost = x1.1 multiplier.</li>
+<li>Maximum boost = x2.1 multiplier.</li>
+<li>Target average gain of 23 becomes 25.3 at minimum and 48.3 at maximum.</li>
+</ul>
+<p><strong>Implementation</strong></p>
+<p>Implemented completely on top of original ranker. By however much it moves, I revert and move by same amount * multiplier (if trend applies). I will not be using it for initial population distribution (step 1 of the sim) as my confidence of it at scale in terms of accuracy effect is not too high. Keep in mind that Overwatch also never had it for initial "total zero knowledge" population distribution of Competitive.</p>
+<p><strong>Implications on accuracy</strong></p>
+<p>I'm not looking to spend too much time fully evaluating this mod effects. I ran it over Halo and Overwatch datasets to ensure it doesn't break things which it don't (it does have small negative effect on predictive power). My understanding is that at the cost of potentially worse accuracy it may improve system responsiveness in the long run in the same manner larger learning step does. Static dataset won't exactly show that. A good test would be to simulate a smurfing problem and a steady influx of new players, run that for a while then calculate fraction of matches with smurfs or grossly miscalibrated players. For this project it's out of scope.</p></details>
+<details id="model-b"><summary>Estimate / choice: Model β or the noise<a href="#model-b"></a></summary><p>Model β denotes <a href="#perf-vs-skill">performance</a> deviation of a player. Global parameter, same for every player. In the real world you can roll with the default value for the ranking system, and as your players play they will spread out into some natural distribution. That distribution will have a spread, a standard deviation. This spread is proportional to the β you picked, but you wont know the ratio in advance. This ratio between spread and β is the main characteristic of a game, or rather of the noise in it.</p>
+<p>For the simulation we ourselves define the population distribution and its spread. Individual choice of β or spread doesn't matter. Their ratio does. Se we fix spread to 1 and then try to find appropriate β.</p>
+<p>I have little to no clue how to do it properly, but I have <em>some</em> data and an idea. The data is a <a href="#dataset-ow1">Overwatch 1 2020</a>. The idea is: run the ranker with a range of possible β's, see which β gives best result (best predictive power). Sounds like a typical "gridsearch". Gotta work... right?</p>
+<p>Before moving onto the estimate you might want to see what this parameter means more intuitively and what is the "default". Check <a href="#intuitive-beta">this section</a>.</p>
+<p><strong>The Estimate?</strong></p>
+<p>So the gridsearch. I ran the thing, look where accuracy is best, look where logloss is minimized. Something <button style="anchor-name: --info59" class="info hasimg" popovertarget="info59">like that</button>. I got my answer: <button style="anchor-name: --info60" class="info " popovertarget="info60">β=2</button>. Cool, looks maybe possible I guess, as far as my intuition for team odds go (don't say anytn). Let's check <a href="#halo-data">Halo 2 data</a> too: <button style="anchor-name: --info61" class="info " popovertarget="info61">β=~1.3</button>. Hmm alright, interesting. Kinda big for both games maybe? Hmmm. Well, but how about this, if do a simulation of a known, my own specified β, save the matches and then see what I get on it from gridsearch. Surely it'll recover my own truth, yes?</p>
+<p>Not. Not at all. Turns out it's all utter rubbish. It works when the matches are completely random, fully random matchmaking. Yeah it gives you the right β, recovers it beautifully, but throw SBMM in the mix? WHACK! Even as little as just lobby balancing on top of random player selection, already messes it all up. Just optimizes towards a large β then plateaus. I won't theorize too much why it does that but I guess it just rewards hedging under SBMM data. Predict as close as possible to 50% otherwise due to such limited delta variety (everything being near coin flip) the incorrect guesses overwhelm the metric. So this <button style="anchor-name: --info62" class="info " popovertarget="info62">β=2</button> can only really be interpreted as some upper limit "it's definitely under 2".</p>
+<p>Can't be done. At this point I'm throwing my hands in the air, asked Claude AI for ideas. A blow to the ego but what can you do. Sadly or luckily however, the stuffs it then suggested were far too complicated and over my head (elaborate MCMC setups or whatnot) which would require learning and setting up for who knows how long and the chance of success is still highly uncertain (AI itself had low confidence). Single simplest looking thing it gave me I did try and it produced <em>exact same junk I was producing myself</em> xDD (turns out it was almost my own thing but formulated with dense vectorized code). Ohwell, seems it's got nothing obvious or easily interpretable for my limited intellect.</p>
+<p><strong>Choice</strong></p>
+<p>So that's a fail there. If you're a big pants statistician - give it a whirl and let me know the results. For now I'll go with something midway inside reasonable limits. Which would be what?</p>
+<ul>
+<li>It has to be under <button style="anchor-name: --info63" class="info " popovertarget="info63">β=2</button>. Even ignoring results above, the personal variance probabilities are whack at 2.</li>
+<li>Halo 2 data plateaus at around <button style="anchor-name: --info64" class="info " popovertarget="info64">β=~1.3</button> (probably because it's a bit more constrained by looser SBMM). Objective based modes in Halo should in principle have very similar noise to Overwatch.</li>
+<li>At the lowest limit we have β=0 which means everyone always performs exactly at Skill.</li>
+<li>Arbitrarily small β may look like <button style="anchor-name: --info65" class="info " popovertarget="info65">β=0.2</button>.</li>
+<li>Chess has default system scale of <button style="anchor-name: --info66" class="info " popovertarget="info66">roughly 200</button> and empirical population typically distributes to a spread of 320-450. Which gives us range of roughly <button style="anchor-name: --info67" class="info " popovertarget="info67">β=0.4</button> and <button style="anchor-name: --info68" class="info " popovertarget="info68">β=0.6</button> (200 divided by population spread).<ul>
+<li>You can go to <a href="https://lichess.org/stat/rating/distribution/classical" target="_blank">lichess stats</a> to verify that range. They don't list Std.Dev. but you can calculate it from shown frequencies which is what I did for Classical/Rapid/Blitz/Bullet.</li>
+</ul>
+</li>
+<li>TrueSkill default is <button style="anchor-name: --info69" class="info " popovertarget="info69">β=0.5</button>. I'm unsure how this exact value was chosen however (original paper does not say).</li>
+<li>Secondary source at <a href="https://trueskill.info/help.html" target="_blank">trueskill.info</a> mentions there was subsequent work done and the fit for skill based Xbox Live games are as such (standardized values): Golf <button style="anchor-name: --info70" class="info " popovertarget="info70">β=0.4</button>, Car racing <button style="anchor-name: --info71" class="info " popovertarget="info71">β=0.6</button>. For games of luck: UNO <button style="anchor-name: --info72" class="info " popovertarget="info72">β=2.5</button>.</li>
+</ul>
+<p>Going with the default of <button style="anchor-name: --info73" class="info " popovertarget="info73">β=0.5</button>, which appears to be in range for skill based games. I will still include <button style="anchor-name: --info74" class="info " popovertarget="info74">β=0.2</button> and <button style="anchor-name: --info75" class="info " popovertarget="info75">β=1</button> display in the <a href="#sim-variants">variants section</a>.</p></details>
+<details id="mm-impl"><summary>Implementation: Matchmaking<a href="#mm-impl"></a></summary><ul>
+<li>Begin "season".</li>
+<li>For each player: from individual <a href="#activity-model">activity model</a> ask how many matches this player "wants" to play this season.</li>
+<li>Set the amount of total "periods" to happen this season. Find the player with highest number of desired matches. That's the number of total periods.</li>
+<li>For each player: assign periods in which this player is "active", distribute it in random Uniform fashion across total periods. Number of active periods for a player will equal to their number of desired matches.</li>
+<li>From 1 to total periods.<ul>
+<li>Select all players that are active in this period. This is our active pool.</li>
+<li>Select a random player from pool. This is our seed.</li>
+<li>Select players from pool whose MMR is within seed MMR ± <button style="anchor-name: --info76" class="info " popovertarget="info76">distance</button>.<ul>
+<li>Keep widening the distance if not enough players.</li>
+<li>This is our narrow pool.</li>
+<li>Create N random matchups from narrow pool.<ul>
+<li><button style="anchor-name: --info77" class="info " popovertarget="info77">Lobby balance</button> each matchup.</li>
+<li>Pick the best one in terms of <button style="anchor-name: --info78" class="info " popovertarget="info78">quality</button>.</li>
+</ul>
+</li>
+<li>Simulate a match. Update player ratings on the outcome and remove them from active pool.</li>
+</ul>
+</li>
+<li>If active pool is not exhausted, go back to seed selection step.</li>
+<li>End period. Any leftover players (not enough left for a full match) become forced seeds in next period.</li>
+</ul>
+</li>
+<li>Season end.</li>
+</ul></details>
+<details id="implementation-lesser-details"><summary>Implementation: Lesser details<a href="#implementation-lesser-details"></a></summary><ul>
+<li>The day/month display in the initial animation is just match number divided by 5. From my own experience and after looking at the <a href="#activity">activity data</a>, I decided to pick 300 as the number of games a "dedicated" player will play in a single season. Overwatch season usually lasts 2 months, so that's 300 matches divided by 60 days equals 5 days average. This is also roughly an hour+ every day or a couple hours every other day.</li>
+<li>I'm doing 6v6 matchups, not 5v5 like the current state of role queue. Initially went with 6v6 because <a href="#dataset-ow1">related dataset is 6v6</a> but that dataset did not prove too useful. That said since I'm simulating open queue - 6v6 is more in line with the current state of things (open queue in S5 is also 6v6). Plus minus 2 player doesn't have an overly noticeable effect on the result either way, see <a href="#variants">variants</a>.</li>
+<li>Because this project is focused on calibrated players I've not done much to tweak or validate that initial calibration behaviour (speed) closely matches reality.</li>
+<li>Difference between MMR and simulation ground truth will be biased depending on how far and wide the population has spread out (<button style="anchor-name: --info79" class="info " popovertarget="info79">even when run to equilibrium</button>). This is even more so the case with SBMM. Hence I need to account for it to avoid creating a misleading display. I do it by asking "what is expected place in the population given ground truth X" for an unbiased value appropriate for any population state.</li>
+<li>Under our activity model it's possible for subjects to encounter completely fresh players. This isn't true in Overwatch because Competitive MMR is <button style="anchor-name: --info80" class="info " popovertarget="info80"><em>in some form</em> pre-set from QP MMR</button> and you have to play a number of QP games before unlocking Competitive mode. Hence during the first step of the simulation I'll enforce everyone to have played a minimum of 40 matches (after initial from-zero warmup season).</li>
+</ul></details><h1 id="sim-variants">Simulation variants</h1>
+<ul>
+<li><button style="anchor-name: --info81" class="info hasimg" popovertarget="info81">Winrate mod disabled</button>.</li>
+<li><button style="anchor-name: --info82" class="info hasimg" popovertarget="info82">Linear learning curve</button>.</li>
+<li><button style="anchor-name: --info83" class="info hasimg" popovertarget="info83">Hyper consistent player</button>. Subjects always perform at exactly Skill.</li>
+<li><button style="anchor-name: --info84" class="info hasimg" popovertarget="info84">5v5</button>. Was surprised that it's not more prominent, ran a <button style="anchor-name: --info85" class="info hasimg" popovertarget="info85">1v1</button> afterwards as a sanity check.</li>
+<li><button style="anchor-name: --info86" class="info hasimg" popovertarget="info86">1k population</button>. <button style="anchor-name: --info87" class="info hasimg" popovertarget="info87">15k population</button>.</li>
+<li>More or less noise in the game. I do believe the main variant is in adequate ballpark, but here are two extremes:<ul>
+<li>Very little noise: <button style="anchor-name: --info88" class="info " popovertarget="info88">β=0.2</button> (<button style="anchor-name: --info89" class="info hasimg" popovertarget="info89">graph</button>). Lots of noise: <button style="anchor-name: --info90" class="info " popovertarget="info90">β=1</button> (<button style="anchor-name: --info91" class="info hasimg" popovertarget="info91">graph</button>).</li>
+</ul>
+</li>
+<li>Different climb duration.<ul>
+<li><button style="anchor-name: --info92" class="info hasimg" popovertarget="info92">6 months</button>, <button style="anchor-name: --info93" class="info hasimg" popovertarget="info93">16 months</button>.</li>
+<li>Both have extra 1 season (2 month) of zero growth on top.</li>
+<li>Reference 10 months is squished on horizontal axis to align.</li>
+</ul>
+</li>
+<li><button style="anchor-name: --info94" class="info hasimg" popovertarget="info94">Instant progress</button>.</li>
+<li>Soft reset strategy <button style="anchor-name: --info95" class="info hasimg" popovertarget="info95">applied to a linear progression</button>.</li>
+<li>Matchmaking variants:<ul>
+<li><button style="anchor-name: --info96" class="info hasimg" popovertarget="info96">Tighter MM</button>, <button style="anchor-name: --info97" class="info hasimg" popovertarget="info97">Random MM</button>, <button style="anchor-name: --info98" class="info hasimg" popovertarget="info98">Random MM + lobby balancing</button>.</li>
+<li>Winrate mod is disabled for random MM, it <em>really</em> breaks under it (as winrate becomes much less indicative of error).</li>
+<li>Random MM (extreme) probability calculations are much more "contrived", meaning those runs have far less credibility. <a href="#odds-at-the-extremes">See here</a>.</li>
+</ul>
+</li>
+</ul>
+<h1>Miscellaneous</h1>
+<details id="perf-vs-skill"><summary>Performance vs Skill<a href="#perf-vs-skill"></a></summary><p>You win a match against your friend. You <em>performed</em> better than him <em>in that match</em>. You played 9 more games and lost 2 out of those. 3 total losses and 7 wins. Your <em>average Performance</em> is 7/10 (7 won out of 10 total). That's Skill. And singular performance in any given match can be seen as 1/1 (win) or 0/1 (loss, 0 won out of 1 total).</p>
+<p>Similarly, in some matches you will play like Gold 1, in others like a Platinum 3 but on <em>average</em> it may be Platinum 5. That's Skill. Skill = average Performance. Performance = Skill ± noise. We can then define Performance as a Normal distribution centered at Skill. Distribution of all possible performances you might show in any given match. Centered (most likely to be) at Skill.</p>
+<p>That "personal" Normal distribution of potential Performances is core of original Elo formulation and some derivative systems including TrueSkill. Not to be confused with the <button style="anchor-name: --info99" class="info hasimg" popovertarget="info99">other Normals</button>.</p>
+<p>Now what is the size (standard deviation) of that distribution? In isolation that is irrelevant for the ranking algorithm, whatever number you pick will work (as long as you re-scale the K-factor proportionally). Larger number - the wider your population spread will be, yet ordering of player ranks will remain same, and so will the probability calculations.</p>
+<p>Unfortunately if you are moving from some other, maybe more crude ranking system and want to somewhat preserve the meaning and scale of old ranks, that's when you have to pick Performance deviation more carefully. That is where the classic Elo 200 points comes from, Arpad Elo <button style="anchor-name: --info100" class="info hasimg" popovertarget="info100">picked it to keep parity with pre-Elo conventions</button>. For the purposes of the simulation I also need to more carefully select something adequately representative of <em>noise</em> inherent to the game in the real world.</p></details>
+<details id="model-omissions"><summary>Model omissions or oversights<a href="#model-omissions"></a></summary><p>Here I'll list some factors not present in the model that could meaningfully affect the progression in the real world. Accompanied speculations are also just that - speculations.</p>
+<ul>
+<li>Rank "soft" resets. Most severe shake-ups. Attempt at replicating it and <button style="anchor-name: --info101" class="info hasimg" popovertarget="info101">applying to a linear progression</button>.</li>
+<li>Any other large population shake-ups such as big shiny additions drawing new / dormant players in, or "drive" events.</li>
+<li>Role queue. Main effect of role queue would be the expected impact of a role relative to others. Say if damage role is 1.1x more impactful than support role, this may tighten the expected band and reduce error when playing damage. Maybe.</li>
+<li>Potential correlation between <button style="anchor-name: --info102" class="info " popovertarget="info102">skill and consistency</button>. Higher consistency regions could have tighter bands.</li>
+</ul>
+<!--  -->
+<ul>
+<li>Groups (or pre-mades). None of that is modelled. This would in theory hamper progression given the opposite team has a higher chance of containing groups than your team. Would need to be quite prominent however to noticably manifest over noise on average. Prominent both in frequency of group ups and how much effect grouping up has on joint Skill.</li>
+<li>Cheaters. Very similar deal as groups. "Cheater compensation" (Overwatch specific) may however offsets the effect to some extent.</li>
+<li>Leavers. Inverse effect. This should on average boost the climb as your team has lower chance of a leaver (unless subject themself is prone to leaving). And "leaver compensation" modifier (Overwatch specific) magnifies the effect.</li>
+<li>Any "incentive" modifiers such as "New/Reworked Map" (Overwatch specific).</li>
+</ul>
+<p>Cheaters, leavers and any of those "funny" modifiers I highly doubt can noticably manifest over the noise. Slightly less skeptical of groups however.</p></details>
+<details id="odds-at-the-extremes"><summary>Probabilities of extremes<a href="#odds-at-the-extremes"></a></summary><p>Now, under 0.1% chance of G5 team vs P5 team don't sound right me, you'd think it's something in the range of 10% at least. Yet let's consider the following:</p>
+<ul>
+<li>We never get to see such clear cut differences in the game. Even if the match range is large, the average difference will still be minimized by SBMM via <button style="anchor-name: --info103" class="info " popovertarget="info103">compensating and lobby balancing</button>.</li>
+<li>Ranks we do get to see in the real world are still estimates, which can have fairly high expected drift/error, every "Platinum" you see is an occasional Gold or Diamond.</li>
+<li>Much of the intuition is built through 1v1 duels. G1 player may have 30% chance against P1. But what chance do 2 G1 players have against both beating 2 P1 players? Independently but jointly it's 30%*30%=9%! In real match it's not independant duels however so the odds have to be fit specifically for the matchup, yet the general trend will hold, more players = more impact of the same difference in average. And the intuition falls apart.</li>
+</ul>
+<p>It's still an odd thing to consider, tiny numbers are hard to reason about intuitively. Investigating it further is out of scope and irrelevant given we are doing SBMM. Data on clear cut lopsided matches is far too limited in the real world, too big of a side quest to pursue for now in any case.</p></details>
+<details id="current-tiers"><summary>Current state of Rank tiers<a href="#current-tiers"></a></summary><p>First, why not include Emerald? I started this before Emerald was added and after contemplating including it - concluded that there <button style="anchor-name: --info104" class="info " popovertarget="info104">isn't enough data</button> to get a definite idea of the current state of things. From <a href="https://overwatch.blizzard.com/en-us/news/patch-notes/live/2026/08/#patch-2026-08-11" target="_blank">11 Aug 2026 patch</a> we know the following:</p>
+<ul>
+<li>"A new Rank has been added between Platinum and Diamond called Emerald. ..."</li>
+<li>"This Rank Redistribution primarily focuses on moving players that were Platinum and Diamond into Emerald, but the highest Divisions of Champion will now also be more exclusive."</li>
+</ul>
+<p><strong>Public percentiles</strong></p>
+<p>In S4 it was also made so you can see what percentile of population you sit at in terms of Rank (only at match end, alongside Rank movement). There was some community effort to figure the distribution from it (<a href="https://old.reddit.com/r/Competitiveoverwatch/comments/1volpog/where_can_i_find_the_ranked_bell_curve/p3qnz8o/" target="_blank">post</a>, <a href="https://docs.google.com/spreadsheets/d/12LnDlSlx5colz3EuHnd3en0XGKLiErsLLTGX9Ogq0ks/edit" target="_blank">data spreadsheet</a>). I've taken a closer look at this data and plotted it like so to get an idea:</p>
+<p><a href="resources/rank-follow-skill/user-dist-pct.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/user-dist-pct.png" alt="user-dist-pct"></a></p>
+<p><code>Ignore the GM/Champion being squeezed, it's rounded to just 99% or 100% so you get no precision at the top. Points are scattered over vertical axis just for visibility (every next point in the dataset is placed a bit higher than the previous, chronological).</code></p>
+<p>Now, with an assumption of Normality we can turn x-axis values (%-es) to z-scores (standard deviations) and plot that which is what I'm more interested in: <button style="anchor-name: --info105" class="info hasimg" popovertarget="info105">image</button>. And it is not quite what I expected. For all I know the average tier size now could be as small as half an std.dev. which is, well, near half of what prior released distributions indicated. This new size should have somewhat reflected on average gains/losses too yet I've not noticed that (unless <button style="anchor-name: --info106" class="info " popovertarget="info106">learning rate</button> related parameters were also altered but that's a much more significant change compared to arbitrary tier demarcations).</p>
+<p>Before coming to any conclusions I'd rather wait for a complete summary chart like what they've released in OW2 S17. Hopefully the addition of personal percentages won't become an excuse to never post those again.</p></details>
+<details id="dumbrename"><summary>Calibration? Variance? Calibration Up? Down? What?<a href="#dumbrename"></a></summary><p>This is just a rant into void. Skip if this type of thing isn't for you.</p>
+<p>In Season 4, in addition to new Emerald tier, the following change has taken place:</p>
+<ul>
+<li>"Calibration" / "Winning Trend" / "Losing Trend" modifiers - gone.<br></li>
+<li>"Variance" / "Calibration Up" / "Calibration Down" modifiers - replaced them.<br></li>
+<li><button style="anchor-name: --info107" class="info hasimg" popovertarget="info107">Screen before</button>, <button style="anchor-name: --info108" class="info hasimg" popovertarget="info108">screen after</button>.</li>
+</ul>
+<p>Now you may ask, are these exact same modifiers? I wouldn't know, there was nothing said about this change in the official channels. Fairly confident they are indeed, the exact same modifiers. Seem to work the same. For now let's roll with this assumption.</p>
+<p><strong>Winning Trend</strong></p>
+<p>The "Winning Trend" modifiers was actually first known as <button style="anchor-name: --info109" class="info hasimg" popovertarget="info109">"Win Streak"</button> back in OW2 ~S9. That still tells you what it is clearly but the word "Streak" is confusing, a single loss breaks a streak, but it does not break a trend (which it didn't), hence the later rename to "Winning Trend". Beautiful rename! Brilliant! Precise wording, tells you what it is. But now... I don't think we should rest on our laurels, let's rename it again except use the most vague language possible and RE-USE a word from a different modifier which has its own meaning already! YES!</p>
+<p>Now what possible reason is there for such a rename? My guess is babying. You are on a loss streak and ranking system further blastin ya with "you losin eh? here, lose even MORE coz u losin a lot hahaha!" which is maybe infuriating and feels arbitrary? Perhaps. So we solve it by renaming the modifier to something more mysterious sounding, something that maybe makes people think there's more goin on behind the scene, something "smarter" than it is hence less arbitrary.</p>
+<p>Now can it actually be, in fact, something smarter? Maybe. Doubt it. But not impossible. Doesn't help the naming tho. You could argue that conceptually it's kinda sorta doing similar thing as "calibration" or that it is "losing confidence" that way, but is mashing and blurring concepts into one pile a good call? I don't think so.</p>
+<p><strong>Calibration</strong></p>
+<p>This one is actually fairly mysterious for a player unfamiliar with modern ranking systems and <button style="anchor-name: --info110" class="info " popovertarget="info110">uncertainty</button> (or just Bayesian statistics). However it's not present for long per each player and the word "calibration" is quite fitting in my opinion. Wide initial comparisons through larger cohorts to get an adequate measure fast. Now they seemingly decided to call it "Variance" instead. Why? Probably to avoid confusion with renamed trend modifiers. What does the word "variance" mean? Mostly a statistical term for spread. You could <button style="anchor-name: --info111" class="info " popovertarget="info111">relate it to uncertainty</button> if you already know what that is I guess. And if you don't? Then it just reads like a description of the effect itself "you are being swung wide" - "yeah okay I can see that".</p>
+<p><strong>Conclusion</strong></p>
+<p>Unnecessary shake up to a pretty decent well iterated upon convention. Not to come off as overly critical, I <em>highly</em> appreciate current Competitive UI and the "modifiers" introduced in S9, risky move and a respectful one towards the player. These namings just seems an odd quirk slipping through, like when they had <button style="anchor-name: --info112" class="info " popovertarget="info112">"Volatile" modifier</button>.</p></details>
+<details id="is-wr-vol"><summary>Is "Winning Trend" just Glicko 2 Volatility?<a href="#is-wr-vol"></a></summary><p>Highly unlikely. First, let's see what it is. Glicko rating system has 2 parameters per player: Rating and RD (uncertainty). Glicko 2 adds a 3rd parameter: Volatility. What does it model? Volatility (xD). Consistency is maybe a good word to use. Perform according to ranker expectation? Volatility shrinks. Surprise outcome? Grows. Volatility is a small value that is added to RD at time of rating, larger RD =&gt; larger Rank movement. If you win lots of matches in a row in SBMM, chances are - you are defying expectations. And that'll grow Volatility, and that can look like a "streak" bonus (or Overwatch "Winning Trend"). But it isn't.</p>
+<ol>
+<li>Developer quote I included in <a href="#wr-mod">related section</a> strongly indicates that it's a direct view onto winrate, not some "influence several degrees away".</li>
+<li>"Winning Trend" is selective, it only takes effect when match outcome aligns with trend direction (lose once during a large win streak - loss result is not affected by trend). In case of Volatility, once it puffs up the RD, you'll keep gaining <em>and</em> losing increased amounts regardless of how you got there.</li>
+<li>Volatility doesn't need strong winrate to grow, it's just <em>more likely</em> to grow in it. This means you could see cases of "Winning Trend" showing up when there is zero or barely any trend. It's less likely to happen, but in a game as large as Overwatch you'd see some reports of confusion.</li>
+<li>Glicko 2 is designed to rate consecutive groups of matches at once ("periods"). Overwatch has no such thing. One <em>could</em> just rate after every match anyway ("period of 1") and I won't speculate how much it would worsen the algorithm but I'm confident it's not insignificant. Which feeds into the next point.</li>
+<li>Volatility is somewhat abusable. Throw a number of games to puff up your RD, then go tryhard and carry yourself back up hopefully landing higher before RD shrinks. This could be exaggerated by "periods of 1 match" design.</li>
+</ol>
+<p>There may still be ways to shoehorn it in (with a second copy of RD or whatever else) but in general I really don't see Overwatch maintaining a mechanic like this.</p></details><h1>Technicals</h1>
+<details id="intuitive-beta"><summary>Intuitive view on β or Performance noise<a href="#intuitive-beta"></a></summary><p>So... if we know how large a single Overwatch rank tier is (<button style="anchor-name: --info113" class="info hasimg" popovertarget="info113">in terms of population spread</button>), we can say a thing like "under β=0.7 the chance of Gold team defeating Platinum team is XX%". Based on dev comments and released distribution numbers I will assume size of 0.95 population std.dev. for a single tier (<a href="#tier-thresholds">full rationale</a>).</p>
+<p>The default TrueSkill β is β=0.5. We can come up with the following representation:</p>
+<hr>
+<p><bspan style="width:45px">35%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">17%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">2.87%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">29%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">5%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.05%</bspan> chance for G5 team vs P5</p>
+<p>β=0.5, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p>
+<hr>
+<p>Notation: G1 = "Gold 1 0%", G3.5 = "Gold 3 50%", P for Platinum. I will use this form in the tooltips for β going forward. The second list is essentially team Skill sum difference of: 6 tiers, 3 tiers, 1 tier, 2.5 divisions (half a tier), 1 division. Divided by 6 you get team average differences of 1 tier, 3/6 tier, etc. The Gold/Platinum choice for the intuition is arbitrary, in roughly uniform tier sizes (in terms of population std.dev.) it is irrelevant (at least for non-edge tiers).</p>
+<p>These odds seem too extreme at the tails, don't say? They do to me. <a href="#odds-at-the-extremes">Here</a> are some thoughts on that if you care. We mainly need it to be adequate at the close differences however, since both in real Overwatch and in the sim - matches are made via SBMM, which does not (or very rarely) create clear cut <button style="anchor-name: --info114" class="info " popovertarget="info114">lopsided matches</button>.</p>
+<p>Technical aside 1: These are true odds we are looking at which we would use for the sim. When evaluating the ranker we'd look at "calibrated" odds instead, which operate on MMR and uncertainties rather than Skill. For default β and and teams consisting of <button style="anchor-name: --info115" class="info " popovertarget="info115">established players</button> it could <button style="anchor-name: --info116" class="info " popovertarget="info116">look like this</button>.</p>
+<p>Technical aside 2: since the noise in the model comes entirely from performances, the performance must additionally encode any external noise in the game (e.g. dice roll). Not too relevant for skill based games but something like map selection could be seen as such.</p></details>
+<details id="zermelo-bt"><summary>Zermelo / Bradley-Terry / Logistic<a href="#zermelo-bt"></a></summary><p>This section is very esoteric and goes into a mild bit of technical detail on a later Logistic flavor of Elo (but outside of Elo context really). Not related to the theme of this page but w/e. If you ever tried to wrap your head around Logistic Elo equation and either failed or didn't quite get there - strap in because this won't help either (as I also don't fully get it). At least from generative angle (if there is one).</p>
+<p><strong>Raw odds</strong></p>
+<p>So we have A and B as some "scores". A/(A+B) is the probability A beats B. Alternatively A/B are the odds. That's it, that's the model. Those scores only make sense as ratios of one to another. You then try to come up with an optimization / fitting technique where you evaluate some data and set the scores in such a way where A/(A+B) gives probability closest to reality between a bunch of A's and B's (such as a bunch of players). If it's just two players and they played 100 matches and A won 40 of them then A=40 and B=60, P(A beats B)=40/(40+60), simplest case.</p>
+<p><strong>Log odds</strong></p>
+<p>Annoying part is, 1/2 is the same thing as 10/20 and A also has to be positive (relevant for optimization algorithms). If we instead use A=e<sup>a</sup> and B=e<sup>b</sup> (so P(A beats B)=e<sup>a</sup>/(e<sup>a</sup>+e<sup>b</sup>)) and operate on small a&amp;b scale those problems go away and with some algebra that formula turns into Logistic Regression which everyone really likes in statistics and machine learning (it's the "fit a line through points but squish it to get probabilities"). Coming up with fitting and optimization techniques in this form is meant to be simpler. Difference between points in this scale now matters and has <em>some</em> meaning. 2 is bigger than 1, but 20 is much bigger than 10, "a" minus "b" = logodds that A beats B, exponentiate that you get odds (it's better than no meaning...). And what do a&amp;b represent by themselves? ¯\_(ツ)_/¯</p>
+<p>Did the "lets do e<sup>a</sup>" part above seem to come out of nowhere? It looks as such. Zermelo in his <button style="anchor-name: --info117" class="info " popovertarget="info117">1929 work</button> seem to operate on raw scores, <button style="anchor-name: --info118" class="info " popovertarget="info118">Bradley-Terry 1952</button> as well but for Bradley-Terry Wikipedia states "Bradley and Terry themselves defined exponential score functions p=e<sup>b</sup>" and cites indirect source. This scale change seem a slightly later thing.</p>
+<p><strong>Generative part</strong></p>
+<p>There is a similar to Thurstonian story that the model can be dressed in: since we are mapping distances to Logistic, there is a distribution called "Gumbel" (bell shaped but asymmetric). If Performance distributions are drawn from Gumbels <em>of same std.dev.</em> then distributions of differences is Logistic. And that framing "fits" the calculation. However most of the original sources do not frame it like that nor are "imagining latent variables described by Gumbel" so eh.</p>
+<p>From all that I've read I'm pretty confident that, in the context of Elo-based ranking systems, Logistic is simply used for convenience and computational efficiency. It's simple and approximates a Normal okay (Normal CDF is rough computationally).</p>
+<p><strong>Zermelo? Bredley? Terry?</strong></p>
+<p>Ernst Zermelo was the man who first came up with the A/(A+B) model for "ratings". First known published work (1929) on this model at least. Or maybe not first, but in our context he appears to be first. And this was <em>exactly</em> about Chess ratings. Then in 1952 Bradley and Terry come up with same model independently but for a different thing to do with <button style="anchor-name: --info119" class="info " popovertarget="info119">experimental design</button>. Example data they look at is "taste-testing experiment on pork roasts from animals fed on one of three corn rations with peanut supplements" xD.</p>
+<p>Zermelo work is less know (yet more relevant in our context) so in most modern literature this model is most often referred to as Bradley-Terry model or shortened to B-T. Elo by Arpad Elo is formulated around 1960 and not in terms of this model but an earlier Thurstonian model for psychometrics, then at some point Logistic <button style="anchor-name: --info120" class="info " popovertarget="info120">got adopted</button>. In Arpad Elos book "The rating of chessplayers, past and present" he does review <button style="anchor-name: --info121" class="info hasimg" popovertarget="info121">the logistic in some later chapter</button>, however Zermelo or B-T do not come up anywhere.</p>
+<p>Some extra historic context (pre-Elo): <button style="anchor-name: --info122" class="info hasimg" popovertarget="info122">page from a book</button>.</p></details>
+<details id="halo-data"><summary>Dataset: Halo 2 Beta<a href="#halo-data"></a></summary><p>This one is mainly for reference and comparisons. Matches spanning summer 2004, public beta test of Halo 2 before it was released in November 2004. I believe it's a fairly well known dataset in ranking system development and testing. Both TrueSkill and Weng&amp;Lin original papers state to be using this dataset for evaluations. Currently <a href="https://github.com/dotnet/mbmlbook/tree/main/src/3.%20Meeting%20Your%20Match/Data" target="_blank">available here</a>. Single match has <button style="anchor-name: --info123" class="info " popovertarget="info123">this information</button>.</p>
+<p>Main interest for us is "Halo2-SmallTeam.objml" selection. We have the following breakdown:</p>
+<ul>
+<li>15k/25k - Total matches. First number - fully filled 4v4 matches. Second - any matches (including 3v4, 3v3, etc.).</li>
+<li>8,287/13,495 - Capture The Flag.</li>
+<li>3,129/5,216 - Assault (bomb related objectives).</li>
+<li>4,288/6,846 - Slayer (team deathmatch). Will likely be filtering those out.</li>
+<li>4,960 - Unique player identifiers.</li>
+</ul>
+<p>Distribution of matches over the timespan, single dot is singular match (vertical axis is just random jitter to help visualize).</p>
+<p><a href="resources/rank-follow-skill/halo2-matches-jitter.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/halo2-matches-jitter.png" alt="halo2-matches-jitter"></a></p>
+<p>Distribution of matches per player (how many matches each person played total):<br>
+<code>median=11 mean=28.8 q75=37 q95=115 q99=191 max=580 std=41.9</code> <button style="anchor-name: --info124" class="info hasimg" popovertarget="info124">Histogram</button><br>
+Influx of new players over time <button style="anchor-name: --info125" class="info hasimg" popovertarget="info125">linechart</button>.</p>
+<p>High quality, dense dataset. In theory, at least at the start, this dataset may have none or looser SBMM (just due to minimal prior knowledge on players), but there likely IS some SBMM throughout (just not TrueSkill as the dataset predates it).</p></details>
+<details id="dataset-ow1"><summary>Dataset: Overwatch 1 2020<a href="#dataset-ow1"></a></summary><p>A dataset of 61867 matches from OverTrack.gg of various people who used it. This was a 3rd party program that would take regular screenshots of the game as the game runs then turn them into data via image-to-text software. A way to track personal match history basically. I believe it is now defunct. The dataset <button style="anchor-name: --info126" class="info hasimg" popovertarget="info126">spans 2020</button>. Single match has <button style="anchor-name: --info127" class="info " popovertarget="info127">this information</button>. <button style="anchor-name: --info128" class="info " popovertarget="info128">Download here</button>.</p>
+<ul>
+<li>41k - Competitive. 19k - QP (filtered out from all further calculations).</li>
+<li>218k - Unique player identifiers (Comp).</li>
+</ul>
+<p>Distribution of matches per player (how many matches each person played total):<br>
+<code>mean=2.3 median=1 q75=2 q95=5 q99=17 max=856 std=9.1</code> <button style="anchor-name: --info129" class="info hasimg" popovertarget="info129">Histogram</button><br>
+Influx of new players over time <button style="anchor-name: --info130" class="info hasimg" popovertarget="info130">linechart</button>.</p>
+<p>Stark contrast to Halo 2 dataset. Several issues to cope with (in order of severity):</p>
+<ul>
+<li><em>Very</em> sparse in terms of per player involvement.</li>
+<li>Heavy SBMM data. Minimal delta variety. This is late Overwatch 1.</li>
+<li>General selection issues. This isn't a contiguous slice of a dense cohort like Halo 2 Beta. It's individual slices from a number of participants (potentially belonging to disjointed cohorts).</li>
+<li>Selection bias 1. What kind of person installs this, could be correlated positively with skill.</li>
+<li>Selection bias 2. Bias towards people with a skill on an upward trajectory (aiming to improve) rather than static.</li>
+</ul>
+<p><strong>Deeper look at connectedness</strong></p>
+<p>Wanted to look at how interconnected players are in this dataset just in case there might be some funny business. First I want to isolate our targets to just "owners": players who originated the data, the ones who installed the program. With a <button style="anchor-name: --info131" class="info " popovertarget="info131">simple heuristic</button> I isolate owners to just 1406 players (0.65% of all). First, their activity distribution:<br>
+<code>q05=10 q25=22 mean=63.7 median=36 q75=67 q95=221 q99=448 max=856 std=85.8</code> <button style="anchor-name: --info132" class="info hasimg" popovertarget="info132">Histogram</button><br></p>
+<p>If we build a <button style="anchor-name: --info133" class="info " popovertarget="info133">social network graph between owners</button>, that graph is fully connected, which means the entire dataset is also fully connected (you can start at any node and reach any other node just by following direct neighbors). Maximum degrees of separation between any two owners is just 4 hops (2 on average), which means for the entire dataset it's 6 hops max (which tracks - <a href="https://en.wikipedia.org/wiki/Six_degrees_of_separation" target="_blank">wiki: six degrees of separation</a>). Visualizing the network is a bit rough given how interconnected it is, but here's one variant:</p>
+<p><a href="resources/rank-follow-skill/ow1-network.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-network.jpg" alt="ow1-network"></a></p>
+<p>Couple <button style="anchor-name: --info134" class="info hasimg" popovertarget="info134">other algorithms</button>. And if we inspect any specific node it <a href="resources/rank-follow-skill/ow1-network.mp4" target="_blank">looks as such</a>. There's a couple tightly connected subgroups but otherwise even those still have many relations to the overall network. Color subgroups are selected via <a href="https://en.wikipedia.org/wiki/Louvain_method" target="_blank">Louvain</a> method for finding communities in a graph.</p>
+<p>This mainly provides me with a bit of confidence about dataset quality or rather lack of obvious flaws with its connectedness. There can be more done like ranking and clustering by rank buckets (tiers) or teammate vs enemy connections for an even deeper look but I'll stop here.</p></details>
+<details id="code"><summary>Code<a href="#code"></a></summary><p>Most of the code for this is just a horrid mess of dozen jupyter notebooks and experimental snippets. I include core algo and modules just for reference <a href="https://github.com/hermit-crab/pages/resources/rank-follow-skill/code" target="_blank">here</a>. It's very slow due to being written in a language that is not appropriate at all for a simulation.</p></details><div style="height: 300px"></div>
+<video id="bgvid" src="" style="opacity:.6;position:absolute;bottom:0;max-width:100%;" autoplay muted loop playsinline></video>
+<style>body {position:relative;}</style>
+<script>
+let seq = parseInt(localStorage['_hogseq'] || Math.random()*3) + 1;
+if (seq === 3) seq = 0;
+localStorage['_hogseq'] = seq;
+document.getElementById('bgvid').src = 'resources/rank-follow-skill/x-' + [
+    'hog', 'ball', 'mei'
+][seq] + '.mp4';
+</script>
+
+<!-- ########################################################################################### -->
+<div id="info0" popover="hint" role="tooltip" style="position-anchor: --info0"><p>Matchmaking Rank or MMR - rank that is directly used by the game match making algorithm to inform creation of fair matches. Oftencase visible "rank" is a separate value from MMR. In Overwatch 2 past Season 9 (Feb 12, 2024), and as of this article date, visible rank should map to backend MMR 1 to 1 (<a href="https://www.youtube.com/watch?v=d_Ut8pCH9QM&amp;t=782s" target="_blank">source 1</a>, <a href="https://www.youtube.com/watch?v=BOILFbXXQhU&amp;t=1172s" target="_blank">source 2</a>). This to my understanding means, say, "Gold 3 86%" player would <strong>always</strong> be strictly below "Gold 3 87%" player, or alternatively two "Gold 3 50%" players would have the same MMR (within visible rounding bounds).</p></div>
+<div id="info1" popover="hint" role="tooltip" style="position-anchor: --info1"><p><a href="resources/rank-follow-skill/variants/main.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/main.png" alt="main"></a></p></div>
+<div id="info2" popover="hint" role="tooltip" style="position-anchor: --info2"><p>Drawing from a Normal distribution is essentially picking a random number that is more likely to be near specified average than farther from it. Typically when you draw a random number it comes from a <em>Uniform</em> distribution where chance of any specific number is exactly same as any other (things like generators on the websites or default <code>rand()</code> function in a programming language).</p></div>
+<div id="info3" popover="hint" role="tooltip" style="position-anchor: --info3"><p>For the ranking system this means "Okay I know nothing about this person, I'm going to assume it's an average player. I am quite uncertain about it tho, as far as I know there is a 15% chance this guy is Diamond or higher (for example)." As this player plays more matches, the ranking system adjusts the estimate (MMR) and shrinks down uncertainty (so, becomes more certain).</p></div>
+<div id="info4" popover="hint" role="tooltip" style="position-anchor: --info4"><p>Something that will be used to decide how many games any particular player will play in a single "season". See <a href="#activity-model">section</a> on it.</p></div>
+<div id="info5" popover="hint" role="tooltip" style="position-anchor: --info5"><p>Noise inherent to the game and to a human person. Even if we had a clear view onto someones true skill, their match to match, day to day performance is still going to vary around it. Bad day, bad synergies/matchups and game rng (think dice versus wrestling). This is what this models. Global system parameter, see <a href="#perf-vs-skill">Performance</a>. Not to be confused with rank uncertainty (concept in later systems).</p></div>
+<div id="info6" popover="hint" role="tooltip" style="position-anchor: --info6"><p>This is just something that <em>maybe</em> helps wrap your head around it. It helped me at least. Basically, since we know the true skills and we have a measure of how much performance can vary, we define Performance as Normal distribution centered at Skill (which we've drawn before). Meaning that it most likely will be at Skill but could be a bit away and rarely far away. Then for each player we draw from that distribution to materialize performance. So now we know exact performances as well. We sum them within teams and we compare those 2 sums. Team with larger sum wins. Sounds different and maybe the better way to do it, yet it is mathematically equivalent generative process to biased coin flip (or "Bernoulli draw"), just more steps.</p>
+<p>Some visual aid: see Purple Bells in <a href="resources/rank-follow-skill/many-bells.png" target="_blank">this image</a>.</p></div>
+<div id="info7" popover="hint" role="tooltip" style="position-anchor: --info7"><p>How big of a nudge is a complicated calculation. It's simple enough in classic Elo (<code>new_mmr = current_mmr - k*(outcome-probability)</code> where <code>outcome</code> is 1 (Win) or 0 (Loss) and <code>k</code> is Elo step size picked by admin) but it's much more involved in derivative systems (although similar "in spirit"). Generally depends on how surprising the outcome is, individual uncertainties and total uncertainty in the match.</p></div>
+<div id="info8" popover="hint" role="tooltip" style="position-anchor: --info8"><video src="resources/rank-follow-skill/distribute-anim.mp4" controls></video>
+<p><a href="resources/rank-follow-skill/distribute-anim.mp4" target="_blank">distribute-anim.mp4</a> Won't bore you (and myself) with descriptions of any specific stats, sharing just because it looks amusing. This was for my reference to monitor state of things as it runs. Sudden changes are: season cycles (new players entering pool) and something akin to soft reset before one more full season.</p></div>
+<div id="info9" popover="hint" role="tooltip" style="position-anchor: --info9"><p>A low value that a player expected to have after many matches played. We can pick it from top activity players in the population.</p></div>
+<div id="info10" popover="hint" role="tooltip" style="position-anchor: --info10"><p>Players that played enough matches to be somewhat "figured out" by the ranking system. Typically means uncertainty value has shrunk enough. But more generally and from a players perspective it means average gains and losses no longer getting smaller or swinging (in magnitude).</p></div>
+<div id="info11" popover="hint" role="tooltip" style="position-anchor: --info11"><p>We run the matchmaker globally for the entire population rather than specifically for the subject to avoid introducing unnatural matchmaking bias (bias as to how the subject MMR compares to other match members across all his matches). We do not however need to run the irrelevant matches as we already have target representative population state after initial distribution. Also compute performance reasons (scripting language, yes that's a very bad fit for a sim). I did do a full run as well, with a soft reset strategy that <em>maybe</em> mimics Overwatch, see <a href="#sim-variants">sim variants</a> section.</p></div>
+<div id="info12" popover="hint" role="tooltip" style="position-anchor: --info12"><p>Skill Based Matchmaking - matchmaking based on players skill, with the goal of making fair / good competitive quality matches.</p></div>
+<div id="info13" popover="hint" role="tooltip" style="position-anchor: --info13"><p>Rough description: lose points on loss, gain points on win. How much depends on your win probability (surprises move you move, expected outcomes less). Outcome of the match is the only thing that matters, not what you did in the match, not kills, not personal stats. Once you reach correct skill estimate, no further grind shall matter, only legitimate skill improvements.</p></div>
+<div id="info14" popover="hint" role="tooltip" style="position-anchor: --info14"><ul>
+<li>Rank Tier, like Silver or Master. In Chess more known as a "Class" (with class distance being 200 points in classic federations).</li>
+<li>Division (Overwatch specific) is 1/5th of a Tier (a subdivision if you will...). Silver 5 is bottom division in Silver and Silver 1 is top.</li>
+</ul></div>
+<div id="info15" popover="hint" role="tooltip" style="position-anchor: --info15"><p>There used to be Overwatch. Then there was Overwatch 2, "season" count restarted. Then they dropped the "2", season count restarted again. On this pages when referring to specific seasons I will use e.g. "OW2 S17" for Overwatch 2 S17 and just "S4" for Overwatch current count. Overwatch 1 doesn't really come up.</p></div>
+<div id="info16" popover="hint" role="tooltip" style="position-anchor: --info16"><p>Through the page I'll use the title case "Normal" to refer to Normal or Gaussian distribution. Something like people heights is said to be normally distributed. A good way to understand it better is to perhaps contrast it with something like wealth distribution (Exponential-ish). You're better off googling this.</p>
+<p>One pertinent trick that statisticians do is they model their guess or "belief" about something as a Normal. Instead of outright saying "I think this guy is Diamond 2", you'd say "I think he is Diamond 2 ± 3 divisions" and the size of your uncertainty ("± 3 divisions") you then imagine as a Normal centered at Diamond 2.</p></div>
+<div id="info17" popover="hint" role="tooltip" style="position-anchor: --info17"><p><a href="resources/rank-follow-skill/normal-vs-logistic.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/normal-vs-logistic.jpg" width="380" alt="normal-vs-logistic"></a></p>
+<p>Hate to put stuff this technical and theoretical at the start but probably got to.</p>
+<p>For most of the page I'll use "Elo" and "classic Elo" terms interchangeably to mean initial formulation of Elo system by Arpad Elo based on Normal curves (typically understood as a <em>Thurstone-Mosteller model</em>). Later implementations and some derivative systems (e.g. Glicko) instead use Logistic curve. While being <em>very</em> similar in practice (image above), the fundamental assumptions of the Logistic comes from <em>Zermelo / Bradley-Terry model</em> which is not based on Normal curves but rather on ratios between 2 values. This puts reasoning about Performance Distribution as a Normal and as the model "basis" on shaky ground (in context of Logistic).</p>
+<p>That said, the main system I end up using for the sim is one based on Normals too so w/e.</p></div>
+<div id="info18" popover="hint" role="tooltip" style="position-anchor: --info18"><p>Any individual statistics like kills, deaths, which hero was played or any conceivable detail that happens inside the match.</p></div>
+<div id="info19" popover="hint" role="tooltip" style="position-anchor: --info19"><p>Many Valve and other games stated publically to use them for example.</p></div>
+<div id="info20" popover="hint" role="tooltip" style="position-anchor: --info20"><p>Ranking system based on paper <a href="https://jmlr.csail.mit.edu/papers/volume12/weng11a/weng11a.pdf" target="_blank">A Bayesian Approximation Method for Online Ranking</a>, often also referred to as <strong>OpenSkill</strong>. Very similar to TrueSkill but faster computationally. Also doesn't have any patents or trademarks attached to it like TrueSkill (the patent is maybe inconsequential, I'm no lawyer).</p></div>
+<div id="info21" popover="hint" role="tooltip" style="position-anchor: --info21"><p><em>Important caveat!</em> Weng&amp;Lin β param denotes performance deviation of the entire team, not one of an individual player.</p></div>
+<div id="info22" popover="hint" role="tooltip" style="position-anchor: --info22"><p>In the real world <code>mu0</code> becomes relevant sometime after the game initial release. It becomes a tough call where to put new players in an already distributed population.</p></div>
+<div id="info23" popover="hint" role="tooltip" style="position-anchor: --info23"><p><a href="resources/rank-follow-skill/normal-vs-logistic.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/normal-vs-logistic.jpg" width="380" alt="normal-vs-logistic"></a></p></div>
+<div id="info24" popover="hint" role="tooltip" style="position-anchor: --info24"><p><a href="resources/rank-follow-skill/sigmoid.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/sigmoid.jpg" width="200" alt="sigmoid"></a>Slow start, slow end, ~linear in the middle.</p></div>
+<div id="info25" popover="hint" role="tooltip" style="position-anchor: --info25"><p><a href="resources/rank-follow-skill/variants/1k.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/1k.png" alt="1k"></a></p></div>
+<div id="info26" popover="hint" role="tooltip" style="position-anchor: --info26"><p><a href="resources/rank-follow-skill/variants/15k.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/15k.png" alt="15k"></a></p></div>
+<div id="info27" popover="hint" role="tooltip" style="position-anchor: --info27"><p>For instance, players in Spain may rarely get matched with players in Finland. But they will both play with Germans, indirectly affecting each other. If there is a noticeable difference between those pools, there will be some kinda (averaging, I guess) dynamic.</p></div>
+<div id="info28" popover="hint" role="tooltip" style="position-anchor: --info28"><p><a href="resources/ow-s17-ranks-on-mmr-scale/qp-and-std.png" class="imglink" target="_blank"><img src="resources/ow-s17-ranks-on-mmr-scale/qp-and-std.png" alt="qp-and-std"></a> <a href="https://news.blizzard.com/en-us/article/23896785/overwatch-2-developer-blog-matchmaker-and-competitive-deep-dive-part-1" target="_blank">Source blogpost</a> from Dec 2022. White is perfect Normal.</p></div>
+<div id="info29" popover="hint" role="tooltip" style="position-anchor: --info29"><p><a href="resources/rank-follow-skill/screen-matches.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/screen-matches.jpg" alt="screen-matches"></a></p></div>
+<div id="info30" popover="hint" role="tooltip" style="position-anchor: --info30"><p><a href="resources/rank-follow-skill/activity-real.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/activity-real.jpg" alt="activity-real"></a></p></div>
+<div id="info31" popover="hint" role="tooltip" style="position-anchor: --info31"><p><a href="resources/rank-follow-skill/activity-sorted.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/activity-sorted.jpg" alt="activity-sorted"></a></p></div>
+<div id="info32" popover="hint" role="tooltip" style="position-anchor: --info32"><p>Player either did not yet join Overwatch or was no longer an active agent (effectively did not exist), which I don't care to model.</p></div>
+<div id="info33" popover="hint" role="tooltip" style="position-anchor: --info33"><p><a href="resources/rank-follow-skill/activity-skim.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/activity-skim.jpg" alt="activity-skim"></a></p></div>
+<div id="info34" popover="hint" role="tooltip" style="position-anchor: --info34"><p><a href="resources/rank-follow-skill/activity-synth.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/activity-synth.jpg" alt="activity-synth"></a></p></div>
+<div id="info35" popover="hint" role="tooltip" style="position-anchor: --info35"><p><a href="resources/rank-follow-skill/negbin-fit-means.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/negbin-fit-means.jpg" alt="negbin-fit-means"></a>
+Negative Binomeal Distribution. Just picked what felt appropriate from something exponential. Looks like that above under the fit.</p></div>
+<div id="info36" popover="hint" role="tooltip" style="position-anchor: --info36"><p><a href="resources/rank-follow-skill/activity-stdfit.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/activity-stdfit.jpg" alt="activity-stdfit"></a> Very crude stuff, yes.</p></div>
+<div id="info37" popover="hint" role="tooltip" style="position-anchor: --info37"><p>Not exactly those, just equivalent. Technical term is moment matching.</p></div>
+<div id="info38" popover="hint" role="tooltip" style="position-anchor: --info38"><p>Was it even possible to draw in OW1 QP 🤨?</p></div>
+<div id="info39" popover="hint" role="tooltip" style="position-anchor: --info39"><p><a href="resources/rank-follow-skill/how-big-is-tier.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/how-big-is-tier.jpg" width="550" alt="how-big-is-tier"></a></p></div>
+<div id="info40" popover="hint" role="tooltip" style="position-anchor: --info40"><p>Link: <a href="https://x.com/SrslyPaladin/status/1845994253945811213" target="_blank">https://x.com/SrslyPaladin/status/1845994253945811213</a>
+<a href="resources/rank-follow-skill/morgan-tweet.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/morgan-tweet.jpg" height="250" alt="morgan-tweet"></a></p></div>
+<div id="info41" popover="hint" role="tooltip" style="position-anchor: --info41"><p>Platinum+Diamond is 10 divisions. Gold 2 we can take at either 0% or 100%. Same for Master 5. So 11 divisions for narrowest choice or 13 for widest. 1 division spans 2/11 or 2/13. Then multiply by 5 to get a tier span.</p></div>
+<div id="info42" popover="hint" role="tooltip" style="position-anchor: --info42"><p><a href="resources/rank-follow-skill/ow-dist-s12.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow-dist-s12.png" alt="ow-dist-s12"></a></p></div>
+<div id="info43" popover="hint" role="tooltip" style="position-anchor: --info43"><p><a href="resources/rank-follow-skill/ow-dist-s17.webp" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow-dist-s17.webp" alt="ow-dist-s17"></a></p></div>
+<div id="info44" popover="hint" role="tooltip" style="position-anchor: --info44"><p>Turns percentages into z-scores, which are expressed in standard deviations. 1σ = 1 standard deviation.</p></div>
+<div id="info45" popover="hint" role="tooltip" style="position-anchor: --info45"><p>Overwatch internal MMR scale is most likely "standardized". Scaled or re-scaled in such a way that if you calculate std.dev. it'll be 1 and mean will be 0. This can be done with zero effective difference to actual match MMR calculations as long as all the appropriate ranking and MM system parameters are also scaled proportionally. It doesn't stay "standard" forever tho: players play and move around, soft resets happen and so on. But it can stay somewhat close to standard.</p></div>
+<div id="info46" popover="hint" role="tooltip" style="position-anchor: --info46"><p>An aside and advice: I used Tesseract (old school OCR / image-to-text software) for this. It's fast I thought, good enough. Big mistake. Doing OCR on non-standard fonts with various thickness, outlines, shadows etc. is a gigantic pain and you'll be cleaning up after it for ages. Use some local Multimodal LLM (e.g. Gemma, I switched to that for player activity data) or something that just isn't Tesseract. Heavier/slower to run but saves time and a headache forward.</p></div>
+<div id="info47" popover="hint" role="tooltip" style="position-anchor: --info47"><p>Better way to go about this would be to go on twitch.com, select a bunch of Overwatch streamers of various ranks, download tons of recent archived streams off their profiles and use image recognition software to detect end of match frames then turn it to text. Quite a bit a work tho.</p></div>
+<div id="info48" popover="hint" role="tooltip" style="position-anchor: --info48"><p>Apparently called "Variance" now...</p></div>
+<div id="info49" popover="hint" role="tooltip" style="position-anchor: --info49"><p><a href="resources/rank-follow-skill/my-gains-broken.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/my-gains-broken.png" alt="my-gains-broken"></a></p></div>
+<div id="info50" popover="hint" role="tooltip" style="position-anchor: --info50"><p><a href="resources/rank-follow-skill/my-gains-broken-ts.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/my-gains-broken-ts.png" alt="my-gains-broken-ts"></a>Same graph but with datetime on vertical axis.</p></div>
+<div id="info51" popover="hint" role="tooltip" style="position-anchor: --info51"><p><a href="resources/rank-follow-skill/my-gains-expect.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/my-gains-expect.png" alt="my-gains-expect"></a></p></div>
+<div id="info52" popover="hint" role="tooltip" style="position-anchor: --info52"><p><a href="resources/rank-follow-skill/my-gains-wr.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/my-gains-wr.png" alt="my-gains-wr"></a></p></div>
+<div id="info53" popover="hint" role="tooltip" style="position-anchor: --info53"><p>Players that played enough matches to be somewhat "figured out" by the ranking system. Typically means uncertainty value has shrunk enough. But more generally and from a players perspective it means average gains and losses no longer getting smaller or swinging (in magnitude).</p></div>
+<div id="info54" popover="hint" role="tooltip" style="position-anchor: --info54"><p>In the actual simulation of the match and its outcome, K-factor is not involved (or any learning rate or MMR uncertainty related parameters, e.g. <em>tau</em>).</p></div>
+<div id="info55" popover="hint" role="tooltip" style="position-anchor: --info55"><p><a href="resources/rank-follow-skill/gains-overlayed.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/gains-overlayed.png" alt="gains-overlayed"></a></p></div>
+<div id="info56" popover="hint" role="tooltip" style="position-anchor: --info56"><p>Rounded up to nearest integer same an in-game UI does. For better comparison.</p></div>
+<div id="info57" popover="hint" role="tooltip" style="position-anchor: --info57"><p><a href="resources/rank-follow-skill/gains-overlayed-hist.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/gains-overlayed-hist.png" alt="gains-overlayed-hist"></a></p></div>
+<div id="info58" popover="hint" role="tooltip" style="position-anchor: --info58"><p>I only have discrete "expected/unexpected/even" info from modfiers as a proxy for probability. If I use magnitude of the gains as a proxy, it is affected by other modifiers including wintrend itself, so quite poor... The amount and quality of data I have is lacking too. Keep it simple.</p></div>
+<div id="info59" popover="hint" role="tooltip" style="position-anchor: --info59"><p><a href="resources/rank-follow-skill/grid-ow.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/grid-ow.jpg" alt="grid-ow"></a> Don't worry about specific meanings, just showing what it looks like.</p></div>
+<div id="info60" popover="hint" role="tooltip" style="position-anchor: --info60"><p><bspan style="width:45px">46%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">41%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">32%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">49%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">47%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">34%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">21%</bspan> chance for G5 team vs P5</p>
+<p>β=2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info61" popover="hint" role="tooltip" style="position-anchor: --info61"><p><bspan style="width:45px">44%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">36%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">23%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">48%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">42%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">26%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">10%</bspan> chance for G5 team vs P5</p>
+<p>β=1.3, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info62" popover="hint" role="tooltip" style="position-anchor: --info62"><p><bspan style="width:45px">46%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">41%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">32%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">49%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">47%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">34%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">21%</bspan> chance for G5 team vs P5</p>
+<p>β=2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info63" popover="hint" role="tooltip" style="position-anchor: --info63"><p><bspan style="width:45px">46%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">41%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">32%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">49%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">47%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">34%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">21%</bspan> chance for G5 team vs P5</p>
+<p>β=2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info64" popover="hint" role="tooltip" style="position-anchor: --info64"><p><bspan style="width:45px">44%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">36%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">23%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">48%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">42%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">26%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">10%</bspan> chance for G5 team vs P5</p>
+<p>β=1.3, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info65" popover="hint" role="tooltip" style="position-anchor: --info65"><p><bspan style="width:45px">17%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">0.88%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">0.00%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">25%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">9%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G5 team vs P5</p>
+<p>β=0.2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info66" popover="hint" role="tooltip" style="position-anchor: --info66"><p>I realize it's quite murky given Logistic curves. Eyeballing here mostly.</p></div>
+<div id="info67" popover="hint" role="tooltip" style="position-anchor: --info67"><p><bspan style="width:45px">32%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">12%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">0.88%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">37%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">25%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">1.99%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G5 team vs P5</p>
+<p>β=0.4, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info68" popover="hint" role="tooltip" style="position-anchor: --info68"><p><bspan style="width:45px">38%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">21%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">6%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">41%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">32%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">9%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.30%</bspan> chance for G5 team vs P5</p>
+<p>β=0.6, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info69" popover="hint" role="tooltip" style="position-anchor: --info69"><p><bspan style="width:45px">35%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">17%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">2.87%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">29%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">5%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.05%</bspan> chance for G5 team vs P5</p>
+<p>β=0.5, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info70" popover="hint" role="tooltip" style="position-anchor: --info70"><p><bspan style="width:45px">32%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">12%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">0.88%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">37%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">25%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">1.99%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G5 team vs P5</p>
+<p>β=0.4, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info71" popover="hint" role="tooltip" style="position-anchor: --info71"><p><bspan style="width:45px">38%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">21%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">6%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">41%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">32%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">9%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.30%</bspan> chance for G5 team vs P5</p>
+<p>β=0.6, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info72" popover="hint" role="tooltip" style="position-anchor: --info72"><p><bspan style="width:45px">47%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">42%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">35%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">49%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">48%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">37%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">26%</bspan> chance for G5 team vs P5</p>
+<p>β=2.5, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info73" popover="hint" role="tooltip" style="position-anchor: --info73"><p><bspan style="width:45px">35%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">17%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">2.87%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">46%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">29%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">5%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.05%</bspan> chance for G5 team vs P5</p>
+<p>β=0.5, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info74" popover="hint" role="tooltip" style="position-anchor: --info74"><p><bspan style="width:45px">17%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">0.88%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">0.00%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">25%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">9%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G5 team vs P5</p>
+<p>β=0.2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info75" popover="hint" role="tooltip" style="position-anchor: --info75"><p><bspan style="width:45px">42%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">32%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">17%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">48%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">21%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">5%</bspan> chance for G5 team vs P5</p>
+<p>β=1, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info76" popover="hint" role="tooltip" style="position-anchor: --info76"><p>Roughly 1-2 divisions.</p></div>
+<div id="info77" popover="hint" role="tooltip" style="position-anchor: --info77"><p>Schoolyard balancing: put best player on team A, second best on team B, third best on team A, etc. Slightly more complicated however to unbias it. Snake draft algorithm, the order goes "A B B A ; A B B A..." but same concept.</p></div>
+<div id="info78" popover="hint" role="tooltip" style="position-anchor: --info78"><p>Slightly more complicated than just find closest to 50:50. A match consisting of all brand new players is a perfect 50:50 (high total uncertainty / little prior information). I made a crude quality metric that punishes lack of information and lopsided odds roughly equally.</p>
+<ul>
+<li>TrueSkill suggested quality metric is maximizing chance of a tie. This also punishes lack of information when applied to otherwise fair matches (it's a bit heavy to calculate and my sim is already quite slow).</li>
+<li>In the real world you have several more considerations such as groups and in the case of Overwatch - role delta (minimizing MMR differences within roles in role queue).</li>
+</ul></div>
+<div id="info79" popover="hint" role="tooltip" style="position-anchor: --info79"><p>Equilibrium meaning roughly "long time" or "distribution no longer warps meaningfully as time goes". There's a <a href="https://proceedings.neurips.cc/paper_files/paper/2024/file/f9db8bd38c36391ddc4ccc0d23effdbe-Paper-Conference.pdf" target="_blank">dense mathy paper</a> going into underlying mechanisms of this, but it can also be verified with a simulation. The full breadth of this and related issues is too broad for this page to go into (even tho I initially wanted to). Maybe another time.</p></div>
+<div id="info80" popover="hint" role="tooltip" style="position-anchor: --info80"><p>"Seeded" is the term developers use. Could be something like a MMR multiplied by a fraction and thresholded. Plus some large but not "fresh player large" uncertainty value.</p></div>
+<div id="info81" popover="hint" role="tooltip" style="position-anchor: --info81"><p><a href="resources/rank-follow-skill/variants/nowr-100.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/nowr-100.png" alt="nowr-100"></a><code>(100 subjects)</code></p></div>
+<div id="info82" popover="hint" role="tooltip" style="position-anchor: --info82"><p><a href="resources/rank-follow-skill/variants/lin.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/lin.png" alt="lin"></a><code>(100 subjects)</code></p></div>
+<div id="info83" popover="hint" role="tooltip" style="position-anchor: --info83"><p><a href="resources/rank-follow-skill/variants/consist-100.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/consist-100.png" alt="consist-100"></a><code>(100 subjects)</code></p>
+<p>Sadly, it seems even completely eliminating your own noise has little to no noticeable effect.</p></div>
+<div id="info84" popover="hint" role="tooltip" style="position-anchor: --info84"><p><a href="resources/rank-follow-skill/variants/5v5-100.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/5v5-100.png" alt="5v5-100"></a><code>(100 subjects)</code></p></div>
+<div id="info85" popover="hint" role="tooltip" style="position-anchor: --info85"><p><a href="resources/rank-follow-skill/variants/1v1.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/1v1.png" alt="1v1"></a><code>(50 subjects)</code></p></div>
+<div id="info86" popover="hint" role="tooltip" style="position-anchor: --info86"><p><a href="resources/rank-follow-skill/variants/1k.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/1k.png" alt="1k"></a><code>(50 subjects)</code></p></div>
+<div id="info87" popover="hint" role="tooltip" style="position-anchor: --info87"><p><a href="resources/rank-follow-skill/variants/15k.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/15k.png" alt="15k"></a><code>(50 subjects)</code></p></div>
+<div id="info88" popover="hint" role="tooltip" style="position-anchor: --info88"><p><bspan style="width:45px">17%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">0.88%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">0.00%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">25%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">9%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.00%</bspan> chance for G5 team vs P5</p>
+<p>β=0.2, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info89" popover="hint" role="tooltip" style="position-anchor: --info89"><p><a href="resources/rank-follow-skill/variants/b02.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/b02.png" alt="b02"></a><code>(50 subjects)</code></p></div>
+<div id="info90" popover="hint" role="tooltip" style="position-anchor: --info90"><p><bspan style="width:45px">42%</bspan> chance you will perform &lt;1 division&gt; better than your Skill<br>
+<bspan style="width:45px">32%</bspan> chance you will perform &lt;2.5 divisions&gt; better than your Skill<br>
+<bspan style="width:45px">17%</bspan> chance you will perform &lt;1 tier&gt; better than your Skill</p>
+<p><bspan style="width:45px">48%</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">45%</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">39%</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">21%</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">5%</bspan> chance for G5 team vs P5</p>
+<p>β=1, 6v6, <em>known</em> Skill (no uncertainty), just Performance noise β</p></div>
+<div id="info91" popover="hint" role="tooltip" style="position-anchor: --info91"><p><a href="resources/rank-follow-skill/variants/b1.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/b1.png" alt="b1"></a><code>(50 subjects)</code></p></div>
+<div id="info92" popover="hint" role="tooltip" style="position-anchor: --info92"><p><a href="resources/rank-follow-skill/variants/6mon.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/6mon.png" alt="6mon"></a><code>(50 subjects)</code></p></div>
+<div id="info93" popover="hint" role="tooltip" style="position-anchor: --info93"><p><a href="resources/rank-follow-skill/variants/16mon.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/16mon.png" alt="16mon"></a><code>(50 subjects)</code></p></div>
+<div id="info94" popover="hint" role="tooltip" style="position-anchor: --info94"><p><a href="resources/rank-follow-skill/variants/instant-unsmooth.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/instant-unsmooth.png" alt="instant-unsmooth"></a>
+<code>(50 subjects, no smoothing on graph)</code></p>
+<p><span style="color:#d00"><b>NOTE!</b></span> Overwatch likely has additional mechanisms for detecting and handling extreme cases like this (cases that may correspond to smurfing, boosting, cheating etc.), so big grain of salt with the visual. I also did somewhat lowball maximum possible bonus of the winrate mod, it may go much higher in reality.</p></div>
+<div id="info95" popover="hint" role="tooltip" style="position-anchor: --info95"><p><a href="resources/rank-follow-skill/variants/full-pop.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/full-pop.png" alt="full-pop"></a>
+<code>(100 subjects, no smoothing on graph)</code></p>
+<ul>
+<li><span style="color:#d00"><b>NOTE!</b></span> Massive grain of salt. This is a very rough guess on how rank resets may function. No estimations on real data were done.</li>
+<li>Entire population plays for 6 seasons (but only subjects are progressing in Skill).</li>
+<li>On season 2, 4, 6 a "reset" strategy is applied.<ul>
+<li><code>MMR := ((MMR - mean)/std)*0.85</code></li>
+<li><code>Sigma := min(0.7, Sigma + 0.3) if Sigma &lt; 0.7 else Sigma</code></li>
+<li>Where "<code>mean</code>" is population mean MMR, "<code>std</code>" is active population MMR std.dev., "<code>Sigma</code>" is uncertainty. Active population are players with 50+ matches.</li>
+<li>For MMR this is something like standardization with an extra squeeze. And uncertainty is just bumped a bit unless it's already large.</li>
+</ul>
+</li>
+<li>Because the population now expands and collapses over time, the "expected MMR under Skill" is more moot. I've measured population state at start and at end then extrapolated inbetween for something adequate. Don't give too much credence to error here in any case.</li>
+<li>Interactions between winrate mod and enlarged uncertainties may also be unrealistic.</li>
+<li>Note that in Overwatch these resets are also sometimes accompanied by changes to tier edges (e.g. "we want more people in GM"), which makes everything even more moot.</li>
+</ul>
+<p>Was surprised to see minimal to no band expansion following resets, maybe this is "too soft" on uncertainty. Or maybe my expectations are wrong.</p></div>
+<div id="info96" popover="hint" role="tooltip" style="position-anchor: --info96"><p><a href="resources/rank-follow-skill/variants/mm-xsbmm.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/mm-xsbmm.png" alt="mm-xsbmm"></a><code>(50 subjects)</code></p></div>
+<div id="info97" popover="hint" role="tooltip" style="position-anchor: --info97"><p><a href="resources/rank-follow-skill/variants/mm-nomm.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/mm-nomm.png" alt="mm-nomm"></a><code>(50 subjects)</code></p></div>
+<div id="info98" popover="hint" role="tooltip" style="position-anchor: --info98"><p><a href="resources/rank-follow-skill/variants/mm-lbmm.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/mm-lbmm.png" alt="mm-lbmm"></a><code>(50 subjects)</code></p></div>
+<div id="info99" popover="hint" role="tooltip" style="position-anchor: --info99"><p><strong>Purple Bells</strong> are the ones in question. Clickable image.
+<a href="resources/rank-follow-skill/many-bells.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/many-bells.png" alt="many-bells"></a></p></div>
+<div id="info100" popover="hint" role="tooltip" style="position-anchor: --info100"><p><a href="resources/rank-follow-skill/arpad-200.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/arpad-200.jpg" alt="arpad-200"></a></p>
+<p>From "The Rating of Chessplayers, Past and Present" by Arapd Elo. I don't believe it was ever strictly <em>fit</em> to historic data. 200 points and 76% probability at that distance was just "good enough" and post Elo ranks didn't expand or shrink around the mean too drastically (to adapt to mismatch). Not to mention prior systems were not unified anyway so it's a moot consideration.</p></div>
+<div id="info101" popover="hint" role="tooltip" style="position-anchor: --info101"><p><a href="resources/rank-follow-skill/variants/full-pop.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/variants/full-pop.png" alt="full-pop"></a>
+<code>(100 subjects, no smoothing on graph)</code></p>
+<ul>
+<li><span style="color:#d00"><b>NOTE!</b></span> Massive grain of salt. This is a very rough guess on how rank resets may function. No estimations on real data were done.</li>
+<li>Entire population plays for 6 seasons (but only subjects are progressing in Skill).</li>
+<li>On season 2, 4, 6 a "reset" strategy is applied.<ul>
+<li><code>MMR := ((MMR - mean)/std)*0.85</code></li>
+<li><code>Sigma := min(0.7, Sigma + 0.3) if Sigma &lt; 0.7 else Sigma</code></li>
+<li>Where "<code>mean</code>" is population mean MMR, "<code>std</code>" is active population MMR std.dev., "<code>Sigma</code>" is uncertainty. Active population are players with 50+ matches.</li>
+<li>For MMR this is something like standardization with an extra squeeze. And uncertainty is just bumped a bit unless it's already large.</li>
+</ul>
+</li>
+<li>Because the population now expands and collapses over time, the "expected MMR under Skill" is more moot. I've measured population state at start and at end then extrapolated inbetween for something adequate. Don't give too much credence to error here in any case.</li>
+<li>Interactions between winrate mod and enlarged uncertainties may also be unrealistic.</li>
+<li>Note that in Overwatch these resets are also sometimes accompanied by changes to tier edges (e.g. "we want more people in GM"), which makes everything even more moot.</li>
+</ul>
+<p>Was surprised to see minimal to no band expansion following resets, maybe this is "too soft" on uncertainty. Or maybe my expectations are wrong.</p></div>
+<div id="info102" popover="hint" role="tooltip" style="position-anchor: --info102"><p>It's possible, some may even say likely, that higher skill player is often also a more consistent player. It sound like maybe an obvious thing, yet I'm highly skeptical of what consistency is at different levels versus what we perceive and reliably detect as consistency in general. As well as how different mistakes or imperfect plays map to noise in the outcome at those different levels. Doubt any "intuition" is very helpful here.</p></div>
+<div id="info103" popover="hint" role="tooltip" style="position-anchor: --info103"><p>Lobby balancing is distributing players fairly between teams. Put strongest player on team A, second strongest on team B... that type of thing. And by compensation I mean if one team has an overly high rated player then the other team might also have one, or several not as high but somewhat high ones. These would be MM specific implementation details.</p></div>
+<div id="info104" popover="hint" role="tooltip" style="position-anchor: --info104"><p>Do not bring up "Hero SR".</p></div>
+<div id="info105" popover="hint" role="tooltip" style="position-anchor: --info105"><p><a href="resources/rank-follow-skill/user-dist-z.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/user-dist-z.png" alt="user-dist-z"></a></p></div>
+<div id="info106" popover="hint" role="tooltip" style="position-anchor: --info106"><p>Most influential ranking system parameter in terms of how much you will gain or lose on average per match. K-factor in Elo, <em>tau</em> in TrueSkill and Weng&amp;Lin, floor on RD in Glicko.</p></div>
+<div id="info107" popover="hint" role="tooltip" style="position-anchor: --info107"><p><a href="resources/rank-follow-skill/owmodsgood.webp" class="imglink" target="_blank"><img src="resources/rank-follow-skill/owmodsgood.webp" alt="owmodsgood"></a></p></div>
+<div id="info108" popover="hint" role="tooltip" style="position-anchor: --info108"><p><a href="resources/rank-follow-skill/owmodsugly.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/owmodsugly.jpg" alt="owmodsugly"></a></p></div>
+<div id="info109" popover="hint" role="tooltip" style="position-anchor: --info109"><p><a href="resources/rank-follow-skill/owmodsbad.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/owmodsbad.png" alt="owmodsbad"></a></p></div>
+<div id="info110" popover="hint" role="tooltip" style="position-anchor: --info110"><p>Simply put if you're a new player, the ranking system has high uncertainty about you, it'll move you a lot as it thinks there's a decent chance you might be much higher or much lower (as it doesn't know better just yet). As you play more matches, uncertainty shrinks, you no longer swing. Some systems like Glicko recommend to also increase uncertainty over time when person does not play. It seems to be true in Overwatch as well, do not play one entire season and you'll become unrated and will see "calibration" for some early matches. Rank soft resets seemingly do the same thing (in addition to also moving the actual point estimate MMR).</p></div>
+<div id="info111" popover="hint" role="tooltip" style="position-anchor: --info111"><p>High uncertainty IS a high variance of the MMR estimate.</p></div>
+<div id="info112" popover="hint" role="tooltip" style="position-anchor: --info112"><p>Historical note: "Demotion" was called "Volatile" at first (<a href="resources/rank-follow-skill/owmodsbad.png" target="_blank">screenshot</a>). And that one was just to an unprecedented degree atrocious vague naming choice (AND the description of it also used the word "calibration"!). I pure struggle for words here. In case you don't know this was simply demotion protection stuff, nothing to do with the underlying system, more so "cosmetics" (which I personally appreciate, it is confusing at first, but once you know what it is I think it has its place, with the right wording around it).</p></div>
+<div id="info113" popover="hint" role="tooltip" style="position-anchor: --info113"><p><a href="resources/rank-follow-skill/how-big-is-tier.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/how-big-is-tier.jpg" width="550" alt="how-big-is-tier"></a></p></div>
+<div id="info114" popover="hint" role="tooltip" style="position-anchor: --info114"><p>Lopsided statistically in terms of MMR, there will of course be horrid matches that look "good on paper" to MM.</p></div>
+<div id="info115" popover="hint" role="tooltip" style="position-anchor: --info115"><p>Players that played enough matches to be somewhat "figured out" by the ranking system. Typically means uncertainty value has shrunk enough. But more generally and from a players perspective it means average gains and losses no longer getting smaller or swinging (in magnitude).</p></div>
+<div id="info116" popover="hint" role="tooltip" style="position-anchor: --info116"><p><bspan style="width:45px">46%</bspan><bspan style="width:55px">(46%)</bspan> chance for P5 team (but one guy is G1) vs P5<br>
+<bspan style="width:45px">39%</bspan><bspan style="width:55px">(41%)</bspan> chance for P5 team (but one guy is G3.5) vs P5<br>
+<bspan style="width:45px">29%</bspan><bspan style="width:55px">(32%)</bspan> chance for P5 team (but one guy is G5) vs P5<br>
+<bspan style="width:45px">5%</bspan><bspan style="width:55px">(8%)</bspan> chance for G3.5 team vs P5<br>
+<bspan style="width:45px">0.05%</bspan><bspan style="width:55px">(0.24%)</bspan> chance for G5 team vs P5</p>
+<p>β=0.5, 6v6, in parentheses probabilities with calibrated uncertainties (σ=0.3) included in calculation.</p></div>
+<div id="info117" popover="hint" role="tooltip" style="position-anchor: --info117"><p>"The Evaluation of Tournament Results as a Maximization Problem in Probability Theory", translation available in pages 167-186 of "Annotated Readings in the History of Statistics" by H. A. David, A. W. F. Edwards</p></div>
+<div id="info118" popover="hint" role="tooltip" style="position-anchor: --info118"><p>"Rank Analysis of Incomplete Block Designs"</p></div>
+<div id="info119" popover="hint" role="tooltip" style="position-anchor: --info119"><p>Design of experiments and their analysis given design specifics.</p></div>
+<div id="info120" popover="hint" role="tooltip" style="position-anchor: --info120"><p>When and how widely you'll have to research yourself as I don't have a definite answer.</p></div>
+<div id="info121" popover="hint" role="tooltip" style="position-anchor: --info121"><p><a href="resources/rank-follow-skill/arpad-verh.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/arpad-verh.jpg" alt="arpad-verh"></a> First few related paragraphs.</p></div>
+<div id="info122" popover="hint" role="tooltip" style="position-anchor: --info122"><p><a href="resources/rank-follow-skill/stats-book.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/stats-book.jpg" alt="stats-book"></a>. "Annotated Readings in the History of Statistics". Page 161. Chapter "Comments on Zermelo 1929"</p></div>
+<div id="info123" popover="hint" role="tooltip" style="position-anchor: --info123"><pre>
+team A: Gamer00172 Gamer00204 Gamer00233 Gamer00083
+team B: Gamer00065 Gamer00231 Gamer00232 Gamer00180
+outcome: B won
+mode: CaptureTheFlag
+id: 215918
+timestamp: 1089753726
+</pre></div>
+<div id="info124" popover="hint" role="tooltip" style="position-anchor: --info124"><p><a href="resources/rank-follow-skill/halo2-played-dist.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/halo2-played-dist.png" alt="halo2-played-dist"></a></p></div>
+<div id="info125" popover="hint" role="tooltip" style="position-anchor: --info125"><p><a href="resources/rank-follow-skill/halo2-newbs.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/halo2-newbs.png" alt="halo2-newbs"></a></p></div>
+<div id="info126" popover="hint" role="tooltip" style="position-anchor: --info126"><p><a href="resources/rank-follow-skill/ow1-matches-jitter.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-matches-jitter.png" alt="ow1-matches-jitter"></a>
+Distribution of matches over the timespan, single dot is singular match (vertical axis is just random jitter to help visualize)</p></div>
+<div id="info127" popover="hint" role="tooltip" style="position-anchor: --info127"><pre>
+team A: 618041a39dbf 71b1535c131d 823fc9207d02 7c608fe82805 627e18c669c4 2fcaa734d90a
+team B: 516a260c3905 dc314506736d 18d4201130f0 4d6844ed4259 76809127ced2 99ba2206d940
+outcome: B won
+mode: Competitive
+timestamp: 1578111472
+duration: 1009
+</pre></div>
+<div id="info128" popover="hint" role="tooltip" style="position-anchor: --info128"><p><a href="https://zenodo.org/records/10359600" target="_blank">https://zenodo.org/records/10359600</a><br>
+(error in the description on that page "team of 5 vs. 5, with no possibility for ties", this is 6v6 data and there <em>are</em> ties in the dataset)</p></div>
+<div id="info129" popover="hint" role="tooltip" style="position-anchor: --info129"><p><a href="resources/rank-follow-skill/ow1-played-dist.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-played-dist.png" alt="ow1-played-dist"></a></p></div>
+<div id="info130" popover="hint" role="tooltip" style="position-anchor: --info130"><p><a href="resources/rank-follow-skill/ow1-newbs.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-newbs.png" alt="ow1-newbs"></a></p></div>
+<div id="info131" popover="hint" role="tooltip" style="position-anchor: --info131"><ul>
+<li>Calculate how many matches each player played total. Store in a table.</li>
+<li>In each match, select player in the match who has most total overall activity. That's this match "owner".</li>
+<li>Select unique owners.</li>
+</ul>
+<p>Not perfect but good enough for the purposes.</p></div>
+<div id="info132" popover="hint" role="tooltip" style="position-anchor: --info132"><p><a href="resources/rank-follow-skill/ow1-played-dist-owners.png" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-played-dist-owners.png" alt="ow1-played-dist-owners"></a></p></div>
+<div id="info133" popover="hint" role="tooltip" style="position-anchor: --info133"><p>Appearing in the same match together means a single connection, how many matches they appear together in is the strength of the connection. Undirected weighted graph.</p></div>
+<div id="info134" popover="hint" role="tooltip" style="position-anchor: --info134"><p><a href="resources/rank-follow-skill/ow1-network-alts.jpg" class="imglink" target="_blank"><img src="resources/rank-follow-skill/ow1-network-alts.jpg" alt="ow1-network-alts"></a> It may seem other views are more informative but I believe some of these algorithms and their configs can somewhat "force" arbitrary visual clusters for nicer looks which could be bogus.</p></div></main>
+</body></html>
