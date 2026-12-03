@@ -581,7 +581,7 @@ This mainly provides me with a bit of confidence about dataset quality or rather
 # dropdown
 
 # Code #dropdown
-Most of the code for this is just a horrid mess of dozen jupyter notebooks and experimental snippets. I include core algo and modules just for reference [here](https://github.com/hermit-crab/pages/resources/rank-follow-skill/code). It's very slow due to being written in a language that is not appropriate at all for a simulation.
+Most of the code for this is just a horrid mess of dozen jupyter notebooks and experimental snippets. I include core algo and modules just for reference [here](https://github.com/hermit-crab/pages/tree/master/resources/rank-follow-skill/code). It's very slow due to being written in a language that is not appropriate at all for a simulation.
 # dropdown
 
 <div style='height: 300px'></div>
